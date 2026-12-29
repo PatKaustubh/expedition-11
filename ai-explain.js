@@ -13,7 +13,7 @@
 // AI call through this server-side function is what keeps this safe to
 // ship publicly.
 
-const MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
 
 const TUTOR_VOICE =
   'You are a friendly, sharp tutor for Indian Class 11 and 12 JEE aspirants (Math, ' +
@@ -80,11 +80,12 @@ export async function onRequestPost(context) {
   }
 
   try {
-    const aiResp = await env.AI.run(MODEL, { messages });
+    const aiResp = await env.AI.run(MODEL, { messages, max_tokens: 512 });
     const answer = aiResp?.response || aiResp?.result?.response || '';
     if (!answer) return json({ error: 'AI returned an empty response — try rephrasing.' }, 502);
     return json({ answer });
   } catch (e) {
+    console.error('[AI] inference failed', String(e?.code || e?.name || 'unknown'));
     return json({ error: 'AI request failed. Please try again in a moment.' }, 502);
   }
 }

@@ -17,6 +17,7 @@
   ];
   let track = 'main', librarySubject = 'math', libraryMode = 'chapters', query = '', selectedYear = '', requestId = 0;
   let localBankPromise;
+  let archiveFilter = 'all', archivePages = [], archiveQuestions = [];
   function loadLocalBank() {
     if (!localBankPromise) localBankPromise = fetch('/jee-practice-bank.json')
       .then(r => { if (!r.ok) throw new Error('Practice bank unavailable'); return r.json(); })
@@ -142,7 +143,16 @@
       if (b.dataset.mode) { libraryMode = b.dataset.mode; requestId++; return renderLibrary(); }
       if (b.dataset.libSubject) { librarySubject = b.dataset.libSubject; selectedYear = ''; query = ''; requestId++; return renderLibrary(); }
       if (b.dataset.chapter) return launchChapter(b.dataset.chapter, b);
-      if (b.hasAttribute('data-start-pyq')) return launchPyq(b);
+      if (b.hasAttribute('data-start-pyq')) return launchPyq();
+      if (b.hasAttribute('data-view-records')) {
+        dialog.close(); return renderArchiveReview(0);
+      }
+      if (b.hasAttribute('data-view-pages')) {
+        dialog.close();
+        el('pyqViewerModal').classList.add('jee-practice-session');
+        return renderPyqViewer('PYQ reference · ' + librarySubject + ' · ' + selectedYear,
+          archivePages.map(p => ({ ...p, subject: librarySubject, year: selectedYear })));
+      }
     });
     dialog.addEventListener('close', () => { requestId++; });
   }
@@ -150,7 +160,7 @@
     ensureDialog();
     libraryMode = mode === 'pyqs' ? 'pyqs' : 'chapters';
     librarySubject = subjects.some(s => s.id === subject) ? subject : 'math';
-    query = ''; selectedYear = ''; requestId++;
+    query = ''; selectedYear = ''; archiveFilter = 'all'; requestId++;
     renderLibrary();
     if (!el('jeeLibraryDialog').open) el('jeeLibraryDialog').showModal();
   }
@@ -235,21 +245,64 @@
     content.innerHTML = '<p class="library-note">Loading available years…</p>';
     const availability = await fetchPyqAvailability();
     if (current !== requestId || libraryMode !== 'pyqs') return;
-    const years = (availability[librarySubject] || []).map(Number).filter(Number.isFinite).sort((a,b) => b-a);
-    if (!years.length) { content.innerHTML = '<p class="library-empty">No PYQ years are available for this subject right now. Chapter practice remains available.</p>'; return; }
+    const years = (availability[librarySubject] || []).map(Number).filter(Number.isInteger).sort((a,b) => a-b);
+    if (!years.length) { content.innerHTML = '<p class="library-empty">No archive years could be loaded. Check your connection and try again.</p>'; return; }
     if (!years.includes(Number(selectedYear))) selectedYear = String(years[0]);
     content.innerHTML = '<div class="library-filters"><label>Exam year<select id="libraryYear">' +
       years.map(y => '<option value="' + y + '"' + (String(y) === selectedYear ? ' selected' : '') + '>' + y + '</option>').join('') +
-      '</select></label></div><div id="libraryPyqStatus" class="library-note">Checking ' + esc(trackName()) + ' labels…</div>';
+      '</select></label><label>Exam label<select id="libraryExamFilter"><option value="all">All archive questions</option>' +
+      '<option value="main">JEE Main labelled</option><option value="advanced">JEE Advanced labelled</option></select></label></div>' +
+      '<div id="libraryPyqStatus" class="library-note">Loading archive…</div><div id="libraryPyqPreview"></div>';
+    el('libraryExamFilter').value = archiveFilter;
     el('libraryYear').addEventListener('change', e => { selectedYear = e.target.value; renderPyqLibrary(); });
+    el('libraryExamFilter').addEventListener('change', e => { archiveFilter = e.target.value; renderPyqLibrary(); });
     const data = await fetchPyqData(librarySubject, Number(selectedYear));
     if (current !== requestId || libraryMode !== 'pyqs') return;
-    const examPattern = track === 'advanced' ? /jee\s*adv(?:anced)?/i : /jee\s*main(?:s)?/i;
-    const qs = (data.questions || []).filter(q => examPattern.test(String(q.exam || q.examType || '')) && isPyqQuestionUsable(q));
-    el('libraryPyqStatus').innerHTML = qs.length
-      ? esc(qs.length + ' usable, exam-labelled questions found.') + ' <button type="button" class="hub-outline" data-start-pyq>Start PYQ set</button>'
-      : 'No usable questions labelled ' + esc(trackName()) + ' were found for this year. The archive may need exam metadata.';
+    const pattern = archiveFilter === 'advanced' ? /jee\s*adv(?:anced)?/i : /jee\s*main(?:s)?/i;
+    const qs = (data.questions || []).filter(q => isPyqQuestionUsable(q) &&
+      (archiveFilter === 'all' || pattern.test(String(q.exam || q.examType || ''))));
+    archivePages = data.pages || [];
+    archiveQuestions = data.questions || [];
     window.__jeePyqSet = qs;
+    const status = el('libraryPyqStatus');
+    status.innerHTML = qs.length
+      ? esc(qs.length + ' readable questions') + ' · Archive questions may lack exam labels. <button type="button" class="hub-outline" data-start-pyq>Start PYQ set</button>'
+      : archiveFilter !== 'all' ? 'No readable questions with this exam label. Choose All archive questions to include unlabelled records.'
+      : 'No interactive questions are available for this year.';
+    if (archiveFilter === 'all' && archiveQuestions.length > qs.length) {
+      status.innerHTML += ' <button type="button" class="hub-outline" data-view-records>Browse all ' +
+        archiveQuestions.length + ' source records</button>';
+    }
+    if (archivePages.length) status.innerHTML += ' <button type="button" class="hub-outline" data-view-pages>Read source pages</button>';
+    el('libraryPyqPreview').innerHTML = qs.length ? '<p class="library-note">Question preview</p>' +
+      qs.slice(0, 6).map((q,i) => '<div class="library-row"><div><strong>' + (i+1) + '. ' + esc(q.q.slice(0, 180)) +
+      (q.q.length > 180 ? '…' : '') + '</strong><small>' + esc(q.exam || q.examType || 'Exam unlabelled') + '</small></div></div>').join('') : '';
+  }
+  function renderArchiveReview(pageIndex) {
+    const modal = el('pyqViewerModal');
+    modal.classList.add('jee-practice-session', 'pyq-fullscreen', 'show');
+    el('pyqViewerTitle').textContent = 'Source records · ' + librarySubject + ' · ' + selectedYear;
+    el('pyqQuizPalette').style.display = 'none';
+    el('pyqResetBtn').style.display = 'none';
+    const body = el('pyqViewerBody'), size = 20;
+    const start = pageIndex * size;
+    body.innerHTML = '<p class="library-note">Source text may contain extraction errors. These records are provided for review.</p>' +
+      archiveQuestions.slice(start, start + size).map((q,i) => '<div class="library-row"><div><strong>' +
+      (start+i+1) + '. ' + esc(q.q || 'Question text unavailable') + '</strong>' +
+      (Array.isArray(q.opts) ? '<p>' + q.opts.map((o,j) => esc(String.fromCharCode(65+j) + '. ' + o)).join('<br>') + '</p>' : '') +
+      (Number.isInteger(q.ans) && Array.isArray(q.opts) && q.opts[q.ans] !== undefined
+        ? '<small>Answer: ' + esc(q.opts[q.ans]) + '</small>' : '') +
+      (q.sol ? '<details><summary>Source solution</summary><p>' + esc(q.sol) + '</p></details>' : '') +
+      '</div></div>').join('') +
+      '<div class="library-filters"><button type="button" class="hub-outline" id="archivePrev">Previous</button>' +
+      '<span>Page ' + (pageIndex+1) + ' of ' + Math.ceil(archiveQuestions.length/size) + '</span>' +
+      '<button type="button" class="hub-outline" id="archiveNext">Next</button></div>';
+    el('archivePrev').disabled = pageIndex === 0;
+    el('archiveNext').disabled = start + size >= archiveQuestions.length;
+    el('archivePrev').onclick = () => renderArchiveReview(pageIndex-1);
+    el('archiveNext').onclick = () => renderArchiveReview(pageIndex+1);
+    body.scrollTop = 0;
+    typesetMath(body);
   }
   function launchPyq() {
     const qs = window.__jeePyqSet || [];
@@ -257,7 +310,7 @@
     const sub = subjects.find(s => s.id === librarySubject);
     el('jeeLibraryDialog').close();
     el('pyqViewerModal').classList.add('jee-practice-session');
-    startPyqQuiz(trackName() + ' · ' + sub.name + ' · ' + selectedYear + ' PYQs',
+    startPyqQuiz('PYQ archive · ' + sub.name + ' · ' + selectedYear,
       qs.map(q => ({ ...q, year: selectedYear, subjectName: sub.name })));
   }
   function groupNavigation() {

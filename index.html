@@ -8069,37 +8069,66 @@ let pyqAvailability = null; // { subjectId: [years] } once loaded
 let pyqAvailabilityPromise = null;
 const _pyqPageCache = new Map(); // `${subjectId}_${year}` -> { pages, questions }
 
+// Public archive snapshots keep previously published PYQs accessible when
+// Firestore is offline or App Check rejects the browser. Live data is preferred.
+const pyqSnapshotCache = new Map();
+let pyqLiveUnavailable = false;
+async function pyqSnapshot(name) {
+  if (!pyqSnapshotCache.has(name)) {
+    pyqSnapshotCache.set(name, fetch('/pyq-archive/' + name + '.json').then(r => {
+      if (!r.ok) throw new Error('Archive unavailable');
+      return r.json();
+    }).catch(() => { pyqSnapshotCache.delete(name); return {}; }));
+  }
+  return pyqSnapshotCache.get(name);
+}
+async function pyqLiveDoc(id) {
+  if (!firestoreReady || !firestoreDb || pyqLiveUnavailable) return null;
+  try {
+    if (typeof firebase !== 'undefined' && !firebase.auth().currentUser) {
+      await Promise.race([
+        new Promise(resolve => {
+          const stop = firebase.auth().onAuthStateChanged(user => { stop(); resolve(user); });
+        }),
+        new Promise(resolve => setTimeout(resolve, 1500))
+      ]);
+    }
+    const snap = await Promise.race([
+      firestoreDb.collection('pyqBank').doc(id).get({ source: 'server' }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 3000))
+    ]);
+    return snap.exists ? snap.data() : null;
+  } catch (err) {
+    pyqLiveUnavailable = true;
+    console.warn('[PYQ] Live archive unavailable; using published snapshot.', err.code || 'network');
+    return null;
+  }
+}
 async function fetchPyqAvailability() {
   if (pyqAvailability) return pyqAvailability;
-  if (!firestoreReady || !firestoreDb) return {};
   if (pyqAvailabilityPromise) return pyqAvailabilityPromise;
   pyqAvailabilityPromise = (async () => {
-    try {
-      const docSnap = await firestoreDb.collection('pyqBank').doc('_availability').get();
-      pyqAvailability = docSnap.exists ? (docSnap.data() || {}) : {};
-    } catch (err) {
-      console.warn('[PYQ] availability fetch failed (check Firestore Rules for "pyqBank"):', err);
-      return {};
-    } finally { pyqAvailabilityPromise = null; }
-    return pyqAvailability;
-  })();
+    const [live, snapshot] = await Promise.all([pyqLiveDoc('_availability'), pyqSnapshot('availability')]);
+    const merged = {};
+    for (const subject of ['math','physics','chemistry']) {
+      merged[subject] = [...new Set([...(Array.isArray(snapshot[subject]) ? snapshot[subject] : []),
+        ...(Array.isArray(live?.[subject]) ? live[subject] : [])].map(Number).filter(Number.isInteger))].sort((a,b) => a-b);
+    }
+    pyqAvailability = merged;
+    return merged;
+  })().finally(() => { pyqAvailabilityPromise = null; });
   return pyqAvailabilityPromise;
 }
-
 async function fetchPyqData(subjId, year) {
-  const key = `${subjId}_${year}`;
+  if (!['math','physics','chemistry'].includes(subjId) || !Number.isInteger(Number(year))) return { pages: [], questions: [] };
+  const key = subjId + '_' + Number(year);
   if (_pyqPageCache.has(key)) return _pyqPageCache.get(key);
-  if (!firestoreReady || !firestoreDb) return { pages: [], questions: [] };
-  try {
-    const docSnap = await firestoreDb.collection('pyqBank').doc(key).get();
-    const val = docSnap.exists ? (docSnap.data() || {}) : {};
-    const data = { pages: val.pages || [], questions: val.questions || [] };
-    _pyqPageCache.set(key, data);
-    return data;
-  } catch (err) {
-    console.warn(`[PYQ] fetch failed for ${key}:`, err);
-    return { pages: [], questions: [] };
-  }
+  const live = await pyqLiveDoc(key);
+  const snapshot = (!live || (!live.questions?.length && !live.pages?.length)) ? await pyqSnapshot(key) : {};
+  const val = live && (live.questions?.length || live.pages?.length) ? live : snapshot;
+  const data = { pages: Array.isArray(val.pages) ? val.pages : [], questions: Array.isArray(val.questions) ? val.questions : [] };
+  if (data.pages.length || data.questions.length) _pyqPageCache.set(key, data);
+  return data;
 }
 
 async function renderPyqSubjectGrid() {
@@ -13071,7 +13100,7 @@ async function fetchAnalyticsSummary(btn) {
   const mistakeCount = Object.keys(bank).length;
   const dueCount = Object.values(bank).filter(v => (v.nextReviewAt || 0) <= Date.now()).length;
   const weak = computeWeakChapter ? computeWeakChapter() : null;
-  const prompt = `A Class 11 JEE student has ${totalXp} XP, a ${streak}-day streak, ${mistakeCount} items in their mistake bank (${dueCount} due today)${weak ? `, and their weakest area is ${weak}` : ''}. Write a 3-sentence personalised weekly performance summary: what they're doing well, what needs attention, and one concrete action to take this week. Be direct and specific.`;
+  const prompt = `A Class ${state.standard || '11'} JEE student has ${totalXp} XP, a ${streak}-day streak, ${mistakeCount} items in their mistake bank (${dueCount} due today)${weak ? `, and their weakest area is ${weak}` : ''}. Write a 3-sentence personalised weekly performance summary: what they're doing well, what needs attention, and one concrete action to take this week. Be direct and specific.`;
   try {
     const res = await fetch('/api/ai-explain', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -13079,8 +13108,8 @@ async function fetchAnalyticsSummary(btn) {
     });
     const data = await res.json();
     const el = document.getElementById('analyticsAiSummary');
-    if (el && data.answer) { el.textContent = '🤖 ' + data.answer; el.style.display = 'block'; btn.style.display = 'none'; }
-    else { btn.disabled = false; btn.textContent = origText; }
+    if (el && res.ok && data.answer) { el.textContent = '🤖 ' + data.answer; el.style.display = 'block'; btn.style.display = 'none'; }
+    else { if (el) { el.textContent = data.error || 'AI is unavailable. Please retry.'; el.style.display = 'block'; } btn.disabled = false; btn.textContent = origText; }
   } catch (_) { btn.disabled = false; btn.textContent = origText; }
 }
 
@@ -13143,7 +13172,7 @@ function _renderDoubtChat() {
     return;
   }
   log.innerHTML = doubtHistory.map(m =>
-    `<div class="doubt-msg ${m.role}">${m.role === 'ai' ? m.text : escapeHtml(m.text)}</div>`
+    `<div class="doubt-msg ${m.role}">${escapeHtml(m.text)}</div>`
   ).join('');
   log.scrollTop = log.scrollHeight;
 }
@@ -13168,7 +13197,7 @@ async function sendDoubt() {
       body: JSON.stringify({ mode: 'doubt', question })
     });
     const data = await res.json();
-    doubtHistory[doubtHistory.length - 1] = { role: 'ai', text: data.answer || data.error || 'No answer — try rephrasing.' };
+    doubtHistory[doubtHistory.length - 1] = { role: 'ai', text: (res.ok && data.answer) || data.error || 'No answer — try rephrasing.' };
   } catch (_) {
     doubtHistory[doubtHistory.length - 1] = { role: 'ai', text: 'Could not reach the AI tutor — check your connection.' };
   }
@@ -13701,7 +13730,7 @@ async function generateStudyPlan(btn) {
   try {
     const streak = computeActivityStreak();
     const mistakeCount = Object.keys(getMistakeBank()).length;
-    const prompt = `A Class 11 JEE student has ${daysLeft} days until their exam. They study ${hours} hours/day. Their weakest chapters are: ${weakest}. They have a ${streak}-day study streak and ${mistakeCount} items in their mistake bank. In 2-3 sentences give them a sharp, specific, motivating coaching note for their study plan. No generic advice — be concrete.`;
+    const prompt = `A Class ${state.standard || '11'} JEE student has ${daysLeft} days until their exam. They study ${hours} hours/day. Their weakest chapters are: ${weakest}. They have a ${streak}-day study streak and ${mistakeCount} items in their mistake bank. In 2-3 sentences give them a sharp, specific, motivating coaching note for their study plan. No generic advice — be concrete.`;
     const res = await fetch('/api/ai-explain', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

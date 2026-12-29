@@ -30,7 +30,7 @@
    revalidation — bumping the version guarantees it instead of hoping.
    ============================================================================ */
 
-const CACHE_VERSION = 'v3-jee-workspace';
+const CACHE_VERSION = 'v4-pyq-ai-repair';
 const CACHE_NAME = `expedition11-shell-${CACHE_VERSION}`;
 
 // The bare minimum needed to open the app with no network at all.
@@ -122,7 +122,7 @@ self.addEventListener('fetch', (event) => {
   const publicAssets = new Set(['/manifest.json','/icon-192.png','/icon-512.png',
     '/icon-512-maskable.png','/firebase-config.js','/pyqbank.js',
     '/expedition-hub.css','/expedition-hub.js','/jee-practice-bank.json']);
-  if (!publicAssets.has(url.pathname) || url.search) return;
+  if ((!publicAssets.has(url.pathname) && !/^\/pyq-archive\/(?:availability|(?:math|physics|chemistry)_\d{4})\.json$/.test(url.pathname)) || url.search) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     try {

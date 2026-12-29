@@ -1,3 +1,9 @@
 # Ignore local Firebase configuration containing sensitive keys
 firebase-config.js
 .vs/
+# Local dependencies and credentials
+node_modules/
+serviceAccountKey*.json
+*service-account*.json
+.env
+.env.*
