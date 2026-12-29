@@ -71,6 +71,7 @@
       '<div class="hub-section-title"><div><div class="hub-kicker">CURRICULUM</div><h3>Curriculum subjects</h3><p>Browse your class chapters and levels by subject.</p></div>' +
       '<button type="button" class="hub-outline" data-hub-action="foundation">All chapters ' + icon('arrow') + '</button></div>' +
       '<div class="hub-subject-grid" id="hubSubjects"></div>' +
+      '<div class="hub-challenge-card"><div><div class="hub-kicker">STUDY TOGETHER</div><h3>Challenge a classmate</h3><p>Share a short JEE Advanced set. Everyone gets the same questions.</p></div><button type="button" class="hub-primary" data-hub-action="challenge">Create challenge ' + icon('arrow') + '</button></div>' +
       '<div class="hub-section-title hub-tools-title"><div><div class="hub-kicker">REVISION</div><h3>Study tools</h3></div></div>' +
       '<div class="hub-tool-grid"><button type="button" data-hub-action="mocks">' + icon('target') + '<span><strong>JEE mock arena</strong><small>Timed tests and attempt history</small></span></button>' +
       '<button type="button" data-hub-action="mistakes">' + icon('book') + '<span><strong>Mistake bank</strong><small>Review questions you missed</small></span></button>' +
@@ -90,6 +91,7 @@
       if (action === 'mocks') sbNav('mocks');
       if (action === 'mistakes') openMistakeBank();
       if (action === 'formulas') openFormulaSheet();
+      if (action === 'challenge') showChallengeSetup();
     });
     refreshJeeHub();
   }
@@ -354,7 +356,7 @@
     el('jeeLibraryDialog').close();
     runAdvancedPractice(questions, seen);
   }
-  function runAdvancedPractice(questions, seen) {
+  function runAdvancedPractice(questions, seen, challengeInfo = null) {
     let dialog = el('advancedPracticeDialog');
     if (!dialog) {
       dialog = document.createElement('dialog'); dialog.id = 'advancedPracticeDialog'; dialog.className = 'jee-library';
@@ -386,8 +388,12 @@
           index++;
           if (index < questions.length) return draw();
           dialog.innerHTML = '<div class="library-shell"><h2>Practice complete</h2><p>' + correct + ' / ' + questions.length +
-            ' fully correct</p><button type="button" class="hub-primary" data-close-advanced>Done</button></div>';
-          dialog.querySelector('[data-close-advanced]').onclick = () => dialog.close(); return;
+            ' fully correct</p><div class="library-filters"><button type="button" class="hub-primary" data-share-result>Share challenge</button>' +
+            '<button type="button" class="hub-outline" data-close-advanced>Done</button></div></div>';
+          dialog.querySelector('[data-close-advanced]').onclick = () => dialog.close();
+          dialog.querySelector('[data-share-result]').onclick = () => showChallengeShare(
+            challengeInfo || makeChallengeInfo(questions), correct);
+          return;
         }
         const feedback = el('advancedFeedback');
         let right;
@@ -508,5 +514,151 @@
     nav.insertBefore(more, collapse || null);
     if (brand) brand.setAttribute('aria-label', 'Expedition JEE workspace');
   }
-  document.addEventListener('DOMContentLoaded', () => { initHome(); groupNavigation(); });
+
+  function makeChallengeInfo(questions) {
+    return { subject: questions[0].subject, ids: questions.map(q => q.id) };
+  }
+  function challengeUrl(info) {
+    const url = new URL(location.origin + location.pathname);
+    url.searchParams.set('challenge', 'adv2025');
+    url.searchParams.set('subject', info.subject);
+    url.searchParams.set('ids', info.ids.join(','));
+    return url.href;
+  }
+  function challengeDialog() {
+    let dialog = el('challengeDialog');
+    if (!dialog) {
+      dialog = document.createElement('dialog');
+      dialog.id = 'challengeDialog';
+      dialog.className = 'jee-library challenge-dialog';
+      dialog.setAttribute('aria-label', 'Classmate challenge');
+      document.body.append(dialog);
+    }
+    return dialog;
+  }
+  function openChallengeDialog(dialog) {
+    if (!dialog.open) dialog.showModal();
+  }
+  function challengeHeader(title) {
+    return '<header class="library-header"><div><div class="hub-kicker">STUDY TOGETHER</div><h2>' +
+      title + '</h2></div><button type="button" class="hub-outline" data-challenge-close>Close ×</button></header>';
+  }
+  function bindChallengeClose(dialog) {
+    dialog.querySelector('[data-challenge-close]').onclick = () => dialog.close();
+  }
+  function showChallengeSetup() {
+    const dialog = challengeDialog();
+    dialog.innerHTML = '<div class="library-shell">' + challengeHeader('Create a challenge') +
+      '<p>Choose a subject and set size. The link opens the same JEE Advanced 2025 questions for everyone.</p>' +
+      '<div class="library-filters"><label>Subject<select id="challengeSubject">' +
+      subjects.map(s => '<option value="' + s.id + '">' + s.name + '</option>').join('') +
+      '</select></label><label>Questions<select id="challengeCount"><option>5</option><option>10</option></select></label></div>' +
+      '<p id="challengeStatus" role="status"></p><button type="button" class="hub-primary" data-generate>Generate link</button></div>';
+    bindChallengeClose(dialog);
+    dialog.querySelector('[data-generate]').onclick = async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      el('challengeStatus').textContent = 'Loading questions…';
+      try {
+        const subject = el('challengeSubject').value, count = Number(el('challengeCount').value);
+        const all = await getAdvancedManifest();
+        if (!dialog.open) return;
+        const questions = Factory.shuffleArray(all.filter(q => q.subject === subject)).slice(0, count);
+        if (questions.length !== count) throw Error('Not enough questions');
+        showChallengeShare(makeChallengeInfo(questions));
+      } catch (_) {
+        if (dialog.open) el('challengeStatus').textContent = 'Could not load the question set. Please try again.';
+      } finally { button.disabled = false; }
+    };
+    openChallengeDialog(dialog);
+  }
+  function showChallengeShare(info, score = null) {
+    const dialog = challengeDialog();
+    const subject = subjects.find(s => s.id === info.subject)?.name || 'JEE';
+    const url = challengeUrl(info);
+    const message = 'Try this ' + info.ids.length + '-question JEE Advanced ' + subject + ' challenge on Expedition' +
+      (score === null ? '.' : '. I got ' + score + '/' + info.ids.length + ' fully correct.');
+    dialog.innerHTML = '<div class="library-shell">' + challengeHeader('Share your challenge') +
+      '<p>' + esc(subject) + ' · ' + info.ids.length + ' questions · JEE Advanced 2025</p>' +
+      '<p>Anyone with the link can attempt this set. Answers are revealed after each attempt.</p>' +
+      '<label class="challenge-link">Challenge link<input type="url" readonly value="' + esc(url) + '"></label>' +
+      '<div class="library-filters"><button type="button" class="hub-primary" data-copy>Copy link</button>' +
+      '<button type="button" class="hub-outline" data-share>Share…</button>' +
+      '<button type="button" class="hub-outline" data-try>Try this set</button></div><p role="status" id="challengeStatus"></p></div>';
+    bindChallengeClose(dialog);
+    const input = dialog.querySelector('input');
+    const status = el('challengeStatus');
+    async function copyLink() {
+      try {
+        if (!navigator.clipboard?.writeText) throw Error('Clipboard unavailable');
+        await navigator.clipboard.writeText(url);
+        status.textContent = 'Link copied.';
+      } catch (_) {
+        input.focus(); input.select();
+        status.textContent = 'Select and copy the link using your device controls.';
+      }
+    }
+    dialog.querySelector('[data-copy]').onclick = copyLink;
+    dialog.querySelector('[data-share]').onclick = async () => {
+      if (!navigator.share) return copyLink();
+      try { await navigator.share({ title: 'Expedition JEE challenge', text: message, url }); }
+      catch (error) { if (error.name !== 'AbortError') await copyLink(); }
+    };
+    dialog.querySelector('[data-try]').onclick = async () => {
+      const button = dialog.querySelector('[data-try]');
+      button.disabled = true;
+      try {
+        const questions = await resolveChallenge(info);
+        if (!dialog.open) return;
+        dialog.close(); runAdvancedPractice(questions, readAdvancedSeen(), info);
+      } catch (_) { status.textContent = 'Could not load this challenge. Please try again.'; }
+      finally { button.disabled = false; }
+    };
+    openChallengeDialog(dialog);
+  }
+  function readAdvancedSeen() {
+    try { return JSON.parse(localStorage.getItem('advanced2025Seen') || '{}'); } catch (_) { return {}; }
+  }
+  async function resolveChallenge(info) {
+    if (!subjects.some(s => s.id === info.subject) || !Array.isArray(info.ids) ||
+        info.ids.length < 1 || info.ids.length > 16 || new Set(info.ids).size !== info.ids.length) throw Error('Invalid challenge');
+    const all = await getAdvancedManifest();
+    const questions = info.ids.map(id => all.find(q => q.id === id && q.subject === info.subject));
+    if (questions.some(q => !q)) throw Error('Invalid challenge');
+    return questions;
+  }
+  function openIncomingChallenge() {
+    const params = new URLSearchParams(location.search);
+    if (params.get('challenge') !== 'adv2025') return;
+    const app = el('mainApp');
+    if (!app) return;
+    const start = async () => {
+      const info = { subject: params.get('subject'), ids: (params.get('ids') || '').split(',') };
+      const dialog = challengeDialog();
+      dialog.innerHTML = '<div class="library-shell">' + challengeHeader('Classmate challenge') +
+        '<p role="status" id="challengeStatus">Loading challenge…</p></div>';
+      bindChallengeClose(dialog); openChallengeDialog(dialog);
+      try {
+        const questions = await resolveChallenge(info);
+        if (!dialog.open) return;
+        const subject = subjects.find(s => s.id === info.subject).name;
+        dialog.innerHTML = '<div class="library-shell">' + challengeHeader('Classmate challenge') +
+          '<p>' + esc(subject) + ' · ' + questions.length + ' questions · JEE Advanced 2025</p>' +
+          '<button type="button" class="hub-primary" data-start>Start challenge</button></div>';
+        bindChallengeClose(dialog);
+        dialog.querySelector('[data-start]').onclick = () => {
+          dialog.close(); runAdvancedPractice(questions, readAdvancedSeen(), info);
+        };
+      } catch (_) {
+        if (dialog.open) el('challengeStatus').textContent = 'This challenge is unavailable or the link is invalid.';
+      }
+    };
+    if (getComputedStyle(app).display !== 'none') return void start();
+    const observer = new MutationObserver(() => {
+      if (getComputedStyle(app).display !== 'none') { observer.disconnect(); void start(); }
+    });
+    observer.observe(app, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => { initHome(); groupNavigation(); openIncomingChallenge(); });
 })();
