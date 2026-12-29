@@ -292,3 +292,59 @@ body.has-sidebar #pyqViewerModal.jee-practice-session .widget-hdr h3 {
 .advanced-answer button[aria-pressed="true"] { background: #e9edff; border-color: #586fd0; }
 .advanced-answer input { border: 1px solid #cbd5e3; border-radius: 9px; padding: 9px 12px; color: #19243b; background: #fff; }
 #advancedFeedback { color: #304bb0; font-weight: 600; margin: 10px 0; }
+
+/* Keep quiz text readable in the light theme, including legacy PYQ entry points. */
+body.theme-light #pyqViewerModal .opt,
+body.theme-light #pyqViewerModal .opt:hover,
+body.theme-light #pyqViewerModal .opt:focus-visible {
+  color: #19243b !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+  background: #fff !important;
+  border: 1px solid #aebdd1 !important;
+  box-shadow: 0 1px 3px rgba(25,36,59,.06) !important;
+  transform: none !important;
+}
+body.theme-light #pyqViewerModal .opt :not(svg):not(path),
+body.theme-light #pyqViewerModal .opt mjx-container {
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+}
+body.theme-light #pyqViewerModal .opt:hover:not(:disabled),
+body.theme-light #pyqViewerModal .opt:focus-visible {
+  background: #edf2ff !important;
+  border-color: #526cc8 !important;
+}
+body.theme-light #pyqViewerModal .opt.correct,
+body.theme-light #pyqViewerModal .opt.correct:hover {
+  color: #115b44 !important; background: #dff5ec !important; border-color: #16836c !important;
+}
+body.theme-light #pyqViewerModal .opt.wrong,
+body.theme-light #pyqViewerModal .opt.wrong:hover {
+  color: #872635 !important; background: #ffe7e9 !important; border-color: #ba4050 !important;
+}
+body.theme-light #pyqViewerModal #pyqViewerBody {
+  color: #19243b !important;
+}
+
+/* The focused quiz surface is light in either site theme. */
+#pyqViewerModal.jee-practice-session .opt {
+  color: #19243b !important; -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important; background: #fff !important;
+  border: 1px solid #aebdd1 !important; transform: none !important;
+}
+#pyqViewerModal.jee-practice-session .opt :not(svg):not(path) {
+  color: inherit !important; -webkit-text-fill-color: currentColor !important; text-shadow: none !important;
+}
+#pyqViewerModal.jee-practice-session .opt:hover:not(:disabled),
+#pyqViewerModal.jee-practice-session .opt:focus-visible {
+  background: #edf2ff !important; border-color: #526cc8 !important;
+}
+#pyqViewerModal.jee-practice-session .opt.correct {
+  color: #115b44 !important; background: #dff5ec !important; border-color: #16836c !important;
+}
+#pyqViewerModal.jee-practice-session .opt.wrong {
+  color: #872635 !important; background: #ffe7e9 !important; border-color: #ba4050 !important;
+}
+#pyqViewerModal.jee-practice-session .widget-hdr h3 { text-shadow: none !important; }

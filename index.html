@@ -8464,6 +8464,7 @@ function clearPyqProgress(slug) {
 }
 
 function startPyqQuiz(title, questions) {
+  document.getElementById('pyqViewerModal').classList.add('jee-practice-session');
   const slug = pyqSlugify(title);
   const saved = loadPyqProgress(slug);
   // Only resume if the saved set matches the same question count (best-effort
