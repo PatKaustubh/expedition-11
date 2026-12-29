@@ -136,7 +136,8 @@
       '<div class="library-controls"><div id="libraryTrack">' + trackButtons() + '</div>' +
       '<div class="hub-segment"><button type="button" data-mode="mainpaper">JEE Main</button><button type="button" data-mode="papers">JEE Advanced</button><button type="button" data-mode="chapters">Chapter practice</button><button type="button" data-mode="pyqs">Legacy archive</button></div>' +
       '<div class="hub-segment"><button type="button" data-class="11">Class 11</button><button type="button" data-class="12">Class 12</button></div></div>' +
-      '<div id="librarySubjects" class="library-subjects"></div><div id="libraryContent"></div></div>';
+      '<div class="study-account"><button type="button" class="study-google" data-google-progress onclick="studySync.signin(this)">Continue with Google</button><small data-cloud-status>Save progress across devices</small></div>'+
+      '<div id="librarySubjects"  class="library-subjects"></div><div id="libraryContent"></div></div>';
     document.body.append(dialog);
     dialog.addEventListener('click', event => {
       if (event.target === dialog) { dialog.close(); return; }
@@ -178,7 +179,7 @@
     librarySubject = subjects.some(s => s.id === subject) ? subject : 'math';
     query = ''; selectedYear = ''; archiveFilter = 'all'; requestId++;
     renderLibrary();
-    showLastPaper();
+    showLastPaper();window.studySync?.refresh();
     if (!el('jeeLibraryDialog').open) el('jeeLibraryDialog').showModal();
   }
   window.openJeeLibrary = openJeeLibrary;
@@ -620,6 +621,7 @@
     card.querySelector('button').onclick=()=>{el('jeeLibraryDialog').close();runVisualPractice(last.questions,last.title,true);};
     el('librarySubjects').before(card);
   }
+  window.refreshLastPyq=showLastPaper;
   function runVisualPractice(questions, title, resume=false) {
 
     let dialog = el('visualPracticeDialog');
@@ -628,6 +630,7 @@
       document.body.append(dialog);
     }
     const key=paperKey(questions,title),latest=paperOwner()+'latest';
+    dialog.dataset.attempt=window.studySync?.begin(key)||'';
     const prior=readAttempt(key);
     if(prior&&!resume){
       dialog.innerHTML='<div class="library-shell"><div class="pyq-return"><div><h2>Continue where you left off?</h2>'+esc(title)+' · Question '+(prior.index+1)+' of '+questions.length+' · '+prior.responses.length+' checked</div><button class="hub-primary" data-resume>Continue</button><button class="hub-outline" data-reset>Start over</button><button class="hub-outline" data-close>Close</button></div></div>';
@@ -644,7 +647,9 @@
     let index=prior?.index||0,selected=new Set(),checked=false,expanded=false,stored=false;
     function save(){
       try{
-        localStorage.setItem(key,JSON.stringify({index,responses:[...responses],drafts:[...drafts],marks:[...marks],visited:[...visited]}));
+        const progress={index,responses:[...responses],drafts:[...drafts],marks:[...marks],visited:[...visited]};
+        localStorage.setItem(key,JSON.stringify(progress));
+        window.studySync?.paper(key,title,questions,progress);
         if(!stored){
           localStorage.setItem(latest,JSON.stringify({key,title,questions}));stored=true;
         }
@@ -717,6 +722,7 @@
         if(left||marks.size){
           if(!confirm(left+' unchecked · '+marks.size+' marked for review. Finish and clear this attempt? Cancel to keep working.'))return;
         }
+        window.studySync?.paper(key,title,questions,null);
         try{localStorage.removeItem(key);if(readAttempt(latest)?.key===key)localStorage.removeItem(latest);}catch{}
         dialog.close();
       } };

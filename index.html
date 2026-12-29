@@ -2074,6 +2074,7 @@ body.theme-light #screen-home .home-stats-row .stat .lbl { color: #52627a; }
 </style>
 <link rel="stylesheet" href="/expedition-hub.css">
 <script defer src="/expedition-hub.js"></script>
+<script defer src="/study-sync.js"></script>
 </head>
 <body>
 <div class="install-nudge" id="installNudge" role="dialog" aria-label="Install Expedition 11">
@@ -2340,6 +2341,7 @@ body.theme-light #screen-home .home-stats-row .stat .lbl { color: #52627a; }
       </div>
 
       <button class="intro-btn" id="introStartBtn" onclick="registerExplorer()">Start Expedition →</button>
+      <button id="introGoogle" type="button" class="study-google" data-google-progress onclick="event.stopPropagation();studySync.signin(this)">Continue with Google</button><small class="study-status" data-cloud-status>Sign in to save progress across devices</small>
     </div>
   </div>
 </div>
@@ -2757,7 +2759,7 @@ function sbNav(which) {
       <div class="side-panel login-panel" onclick="openLoginPopup()" style="margin-bottom:14px;">
         <div class="widget-hdr"><span class="panel-icon" style="background:rgba(42,157,143,0.18); color:#5fd6c4;">🔐</span><h3 id="loginPanelTitle">Save Progress</h3></div>
         <div class="panel-body-text" id="loginPanelBodyText">Add an email &amp; password so your progress is never lost</div>
-        <div class="panel-hint" id="loginPanelHint">Save or log in</div>
+        <button type="button" class="study-google" data-google-progress onclick="event.stopPropagation();studySync.signin(this)">Continue with Google</button><small class="study-status" data-cloud-status>Sign in to save progress across devices</small><div class="panel-hint" id="loginPanelHint">Save or log in</div>
       </div>
 
       <div class="tools-section-label">Quick Tools</div>
@@ -3797,6 +3799,7 @@ async function linkAccountWithEmail(email, password) {
   try {
     const result = await currentUser.linkWithCredential(credential);
     // Same uid as before linking — nothing else needs to happen.
+    await result.user.getIdToken(true);
     return { status: 'linked', user: result.user };
   } catch (e) {
     if (e.code === 'auth/email-already-in-use' || e.code === 'auth/credential-already-in-use') {
@@ -3831,9 +3834,11 @@ async function linkAccountWithEmail(email, password) {
         state.xp = remoteXp;
         if (remote.weeklyXp) state.weeklyXp = remote.weeklyXp;
       }
-      state.explorerName = remote?.username || localNameBeforeSwitch;
-      saveGame();
-      if (window.DB_Engine) window.DB_Engine.syncPlayerScore(state.explorerName, state.xp);
+      state.explorerName = remote?.username || (state.explorerName!=='Explorer'?state.explorerName:localNameBeforeSwitch);
+      if(state.explorerName && state.explorerName!=='Explorer'){
+        doSave();
+        if (window.DB_Engine) window.DB_Engine.syncPlayerScore(state.explorerName, state.xp);
+      }
 
       return { status: 'linked_existing', user: signInResult.user, mergedXp: state.xp };
     }
@@ -3860,7 +3865,7 @@ async function loginToExistingAccount(email, password) {
   state.xp = Math.max(localXpBeforeSwitch, remoteXp);
   if (remote?.username) state.explorerName = remote.username;
   if (remote?.progress) state.progress = { ...state.progress, ...remote.progress };
-  saveGame();
+  doSave();
   if (window.DB_Engine) window.DB_Engine.syncPlayerScore(state.explorerName, state.xp);
   return signInResult.user;
 }
@@ -3880,8 +3885,14 @@ async function linkAccountWithGoogle() {
   await ensureAnonymousAuth();
   const provider = new firebase.auth.GoogleAuthProvider();
   const currentUser = firebase.auth().currentUser;
+  if(!currentUser){
+    const signed=await firebase.auth().signInWithPopup(provider);
+    return {status:'linked',user:signed.user};
+  }
+  if(currentUser.providerData.some(p=>p.providerId==='google.com'))return {status:'linked',user:currentUser};
   try {
     const result = await currentUser.linkWithPopup(provider);
+    await result.user.getIdToken(true);
     return { status: 'linked', user: result.user };
   } catch (e) {
     if (e.code === 'auth/credential-already-in-use') {
@@ -3909,9 +3920,11 @@ async function linkAccountWithGoogle() {
         state.xp = remoteXp;
         if (remote.weeklyXp) state.weeklyXp = remote.weeklyXp;
       }
-      state.explorerName = remote?.username || localNameBeforeSwitch;
-      saveGame();
-      if (window.DB_Engine) window.DB_Engine.syncPlayerScore(state.explorerName, state.xp);
+      state.explorerName = remote?.username || (state.explorerName!=='Explorer'?state.explorerName:localNameBeforeSwitch);
+      if(state.explorerName && state.explorerName!=='Explorer'){
+        doSave();
+        if (window.DB_Engine) window.DB_Engine.syncPlayerScore(state.explorerName, state.xp);
+      }
 
       return { status: 'linked_existing', user: signInResult.user, mergedXp: state.xp };
     }
@@ -4657,6 +4670,7 @@ function doSave() {
     squadName: state.squadName || null,
     peerHintVotes: state.peerHintVotes || {}
   }));
+  window.studySync?.profile();
 }
 
 /* ================= BACKUP & RESTORE =================
@@ -6155,6 +6169,8 @@ function openSwitchPlayerModal() {
 function closeSwitchPlayerModal() { document.getElementById('switchPlayerModal').classList.remove('show'); }
 async function confirmSwitchPlayer() {
   try { doSave(); } catch (e) {} // flush + archive the outgoing candidate's progress by name first
+  await Promise.race([window.studySync?.drain(),new Promise(r=>setTimeout(r,1800))]);
+  window.studySync?.switchPlayer();
   window.__switchingPlayer = true; // must be set BEFORE clearing the key below, so the pagehide/visibilitychange
                                     // autosave listeners (triggered by location.reload() itself) can't re-write
                                     // math_expedition_v9 with the old name in the split-second before the page unloads
@@ -7171,7 +7187,7 @@ function getDailyChallengeState() {
   catch (e) { return {}; }
 }
 function setDailyChallengeState(s) {
-  try { localStorage.setItem(DAILY_STORAGE_KEY, JSON.stringify(s)); } catch (e) {}
+  try { localStorage.setItem(DAILY_STORAGE_KEY, JSON.stringify(s)); window.studySync?.profile(); } catch (e) {}
 }
 
 // Picks a spread of chapters (seeded by today's date, so re-opening the modal
@@ -7367,7 +7383,7 @@ function getMistakeBank() {
   catch (e) { return {}; }
 }
 function setMistakeBank(bank) {
-  try { localStorage.setItem(MISTAKE_STORAGE_KEY, JSON.stringify(bank)); } catch (e) {}
+  try { localStorage.setItem(MISTAKE_STORAGE_KEY, JSON.stringify(bank)); window.studySync?.profile(); } catch (e) {}
   renderMistakePanel();
 }
 // Called from handleAnswer(): stash the missed question so it can be revised later.
@@ -7598,7 +7614,7 @@ function logActivityXp() {
   const log = getActivityLog();
   const key = todayStr();
   log[key] = (log[key] || 0) + delta;
-  try { localStorage.setItem(ACTIVITY_STORAGE_KEY, JSON.stringify(log)); } catch (e) {}
+  try { localStorage.setItem(ACTIVITY_STORAGE_KEY, JSON.stringify(log)); window.studySync?.profile(); } catch (e) {}
   renderActivityPanel();
   renderWeeklyGoalPanel();
 }
@@ -7617,7 +7633,7 @@ function getStreakFreezeState() {
   } catch (e) { return { count: 0, everEarned: false, usedDates: [], lastAwardedAtStreak: 0 }; }
 }
 function setStreakFreezeState(s) {
-  try { localStorage.setItem(STREAK_FREEZE_KEY, JSON.stringify(s)); } catch (e) {}
+  try { localStorage.setItem(STREAK_FREEZE_KEY, JSON.stringify(s)); window.studySync?.profile(); } catch (e) {}
 }
 function getStreakFreezeCount() { return getStreakFreezeState().count; }
 
@@ -7876,6 +7892,7 @@ function saveExamCountdown() {
   const val = document.getElementById('examDateInput').value;
   if (val) localStorage.setItem(EXAM_DATE_STORAGE_KEY, val);
   else localStorage.removeItem(EXAM_DATE_STORAGE_KEY);
+  window.studySync?.profile();
   renderExamCountdownChip();
   closeExamCountdownSettings();
 }
@@ -8042,6 +8059,7 @@ function renderWeeklyGoalDetail() {
 function saveWeeklyGoal() {
   const val = parseInt(document.getElementById('weeklyGoalInput').value, 10);
   if (val > 0) localStorage.setItem(WEEKLY_GOAL_STORAGE_KEY, JSON.stringify({ target: val }));
+  window.studySync?.profile();
   renderWeeklyGoalDetail();
   renderWeeklyGoalPanel();
   closeWeeklyGoal();
@@ -8399,7 +8417,7 @@ function togglePyqSave(idx) {
   const key = pyqQuestionSaveKey(q);
   const saved = getPyqSavedSet();
   if (saved.has(key)) saved.delete(key); else saved.add(key);
-  localStorage.setItem('pyqSavedQuestions', JSON.stringify(Array.from(saved)));
+  localStorage.setItem('pyqSavedQuestions', JSON.stringify(Array.from(saved))); window.studySync?.profile();
   renderPyqPalette();
   renderPyqQuizQuestion();
 }
@@ -8434,6 +8452,7 @@ function savePyqProgress() {
       savedAt: Date.now(),
     };
     localStorage.setItem(PYQ_PROGRESS_KEY, JSON.stringify(all));
+    window.studySync?.legacy();
   } catch (e) { console.warn('[PYQ] could not save progress:', e); }
 }
 
@@ -8447,6 +8466,7 @@ function clearPyqProgress(slug) {
     const all = getAllPyqProgress();
     delete all[slug];
     localStorage.setItem(PYQ_PROGRESS_KEY, JSON.stringify(all));
+    window.studySync?.legacy();
   } catch (e) {}
 }
 
@@ -9091,7 +9111,7 @@ function closeQuickNotes() {
 let _quickNotesSaveTimer = null;
 function saveQuickNotes() {
   const val = document.getElementById('quickNotesInput').value;
-  try { localStorage.setItem(QUICK_NOTES_KEY, val); } catch (e) { console.warn('[Notes] save failed:', e); }
+  try { localStorage.setItem(QUICK_NOTES_KEY, val); window.studySync?.profile(); } catch (e) { console.warn('[Notes] save failed:', e); }
   const hint = document.getElementById('quickNotesSavedHint');
   if (hint) {
     hint.textContent = 'Saved ✓';
@@ -11312,7 +11332,7 @@ function getRevisionQueue() {
   try { return JSON.parse(localStorage.getItem(REVISION_QUEUE_KEY) || '[]'); } catch(e) { return []; }
 }
 function setRevisionQueue(q) {
-  try { localStorage.setItem(REVISION_QUEUE_KEY, JSON.stringify(q)); } catch(e) {}
+  try { localStorage.setItem(REVISION_QUEUE_KEY, JSON.stringify(q)); window.studySync?.profile(); } catch(e) {}
 }
 
 function addToRevisionQueue(qData, hintsUsed) {
@@ -13651,7 +13671,7 @@ async function generateStudyPlan(btn) {
   const target = new Date(examDate + 'T00:00:00');
   const daysLeft = Math.max(1, Math.ceil((target - today) / 86400000));
 
-  localStorage.setItem(EXAM_DATE_STORAGE_KEY, examDate);
+  localStorage.setItem(EXAM_DATE_STORAGE_KEY, examDate); window.studySync?.profile();
   renderExamCountdownChip();
 
   // Collect chapters

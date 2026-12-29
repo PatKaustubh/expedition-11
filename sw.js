@@ -30,7 +30,7 @@
    revalidation — bumping the version guarantees it instead of hoping.
    ============================================================================ */
 
-const CACHE_VERSION = 'v15-palette';
+const CACHE_VERSION = 'v16-cloud';
 const CACHE_NAME = `expedition11-shell-${CACHE_VERSION}`;
 
 // The bare minimum needed to open the app with no network at all.
@@ -47,7 +47,7 @@ const APP_SHELL = [
   '/firebase-config.js',
   '/pyqbank.js',
   '/expedition-hub.css',
-  '/expedition-hub.js'
+  '/expedition-hub.js','/study-sync.js'
 ];
 
 /* ================= INSTALL ================= */
@@ -121,7 +121,7 @@ self.addEventListener('fetch', (event) => {
   // Cache only known public assets. API responses and educator pages stay online.
   const publicAssets = new Set(['/manifest.json','/icon-192.png','/icon-512.png',
     '/icon-512-maskable.png','/firebase-config.js','/pyqbank.js',
-    '/expedition-hub.css','/expedition-hub.js','/jee-practice-bank.json']);
+    '/expedition-hub.css','/expedition-hub.js','/study-sync.js','/jee-practice-bank.json']);
   if ((!publicAssets.has(url.pathname) && !/^\/pyq-archive\/(?:availability|(?:math|physics|chemistry)_\d{4})\.json$/.test(url.pathname) &&
       !/^\/advanced-2025\/(?:manifest\.json|(?:math|physics|chemistry)-\d+-\d+\.jpg)$/.test(url.pathname)) || url.search) return;
   event.respondWith((async () => {

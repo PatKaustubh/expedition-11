@@ -481,3 +481,10 @@ body:has(:is(#visualPracticeDialog,#advancedPracticeDialog,.paper-session)[open]
 .paper-steps .solution-result{border-top:1px solid #cbdded;padding-top:14px;color:#006548}
 .paper-steps mjx-container[display=true]{margin:.6em 0!important}
 @media(max-width:560px){.pyq-tools small{width:100%}.pyq-tools button{flex:1}.pyq-tools{gap:6px}}
+.study-account{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}
+.study-google{display:inline-flex;justify-content:center;align-items:center;gap:10px;min-height:44px;padding:10px 17px;margin:6px 0;border:1px solid #b7c6dd;border-radius:12px;background:white;color:#172c4e;cursor:pointer;font:600 15px system-ui}
+.study-google::before{content:'G';font:bold 19px Arial;color:#2469d7}
+.study-google[hidden]{display:none!important}
+#introGoogle{width:100%}
+.study-google:disabled{opacity:.6}
+.study-status{display:block;font-size:13px;line-height:1.4;margin:5px 0}

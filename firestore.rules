@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /students/{uid}/progress/{id} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+      allow read: if owner();
+      allow create, update: if owner()
+        && id.matches('profile|legacy|pyq_[0-9]+')
+        && request.resource.data.keys().hasOnly(['data','updated','revision'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 950000
+        && request.resource.data.updated == request.time
+        && request.resource.data.revision is string
+        && request.resource.data.revision.size() <= 80;
+    }
+
+    match /questionBank/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /pyqBank/{docId} {
+      // Same policy as questionBank: open read (App Check does the real
+      // gatekeeping), no client writes — only your seed script via the
+      // Admin SDK, which bypasses rules entirely.
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}
