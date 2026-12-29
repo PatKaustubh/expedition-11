@@ -646,6 +646,7 @@
     const marks=new Set(prior?.marks),visited=new Set(prior?.visited);
     let index=prior?.index||0,selected=new Set(),checked=false,expanded=false,stored=false;
     function save(){
+      if(window.studySync?.canSave(key)===false)return;
       try{
         const progress={index,responses:[...responses],drafts:[...drafts],marks:[...marks],visited:[...visited]};
         localStorage.setItem(key,JSON.stringify(progress));
@@ -722,6 +723,7 @@
         if(left||marks.size){
           if(!confirm(left+' unchecked · '+marks.size+' marked for review. Finish and clear this attempt? Cancel to keep working.'))return;
         }
+        if(window.studySync?.canSave(key)===false){dialog.close();return;}
         window.studySync?.paper(key,title,questions,null);
         try{localStorage.removeItem(key);if(readAttempt(latest)?.key===key)localStorage.removeItem(latest);}catch{}
         dialog.close();

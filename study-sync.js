@@ -16,7 +16,23 @@
   const getUser=()=>auth?.currentUser;
   const linked=()=>getUser()&&!getUser().isAnonymous;
   function status(message){
-    document.querySelectorAll('[data-cloud-status],#visualPracticeDialog [data-save]').forEach(n=>n.textContent=message);
+    document.querySelectorAll('[data-cloud-status],#visualPracticeDialog [data-save]').forEach(n=>{
+      n.textContent=message;
+      if(session?.failed&&linked()){
+        const retry=document.createElement('button');
+        retry.className='hub-outline';retry.type='button';retry.textContent='Retry sync';
+        retry.onclick=async e=>{
+          e.stopPropagation();retry.disabled=true;
+          try{
+            await firebase.appCheck?.().getToken(false);
+            await connect(getUser());
+          }catch{
+            status('Device verification failed. Check your connection and allow reCAPTCHA, then retry.');
+          }finally{retry.disabled=false;}
+        };
+        n.append(' ',retry);
+      }
+    });
     document.querySelectorAll('[data-google-progress]').forEach(n=>n.hidden=!!linked());
   }
   function refresh(){
@@ -150,14 +166,14 @@
           const {data,revision,updated}=doc.data(),id=doc.id;
           if(s.versions.get(id)===revision||s.pending.has(id))continue;
           const active=document.getElementById('visualPracticeDialog');
-          if(active?.open&&active.dataset.attempt===id&&s.ready){
+          if(active?.open&&active.dataset.attempt===id&&id.startsWith('pyq_')&&local(prefix(uid)+id.slice(4))){
             s.conflicts.add(id);s.error='A newer save is available. Close and reopen this paper to continue.';
           }
           s.versions.set(id,revision);s.values.set(id,data);
           apply(s,id,JSON.parse(data),updated.toMillis());
         }
         if(first){
-          s.ready=true;
+          s.ready=true;s.failed=false;if(!s.conflicts.size)s.error='';
           for(const id of s.pending.keys())flush(s,id);
           if(localPaper&&!s.values.has(localPaper.id)&&!s.pending.has(localPaper.id)){
             apply(s,localPaper.id,localPaper,Date.now());queue(localPaper.id,localPaper,0);
@@ -167,8 +183,15 @@
           resolve(true);
         }
         paint(s);
-      }catch(e){s.error='Unable to restore progress on this browser';paint(s);resolve(false);}
-    },()=>{s.failed=true;s.error='Cloud sync unavailable · Saved locally';paint(s);resolve(false);});
+      }catch(e){s.failed=true;s.error='Unable to restore progress on this browser';paint(s);resolve(false);}
+    },error=>{
+      if(session!==s)return;
+      s.ready=false;s.failed=true;
+      s.error=error.code==='permission-denied'
+        ?'Device verification or account access failed. Saved locally.'
+        :'Cloud sync unavailable · Saved locally';
+      paint(s);resolve(false);
+    });
     return s.started;
   }
   function flushAll(){if(session)for(const id of session.pending.keys())flush(session,id);}
@@ -176,6 +199,15 @@
   window.addEventListener('pagehide',flushAll);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAll();});
   window.studySync={
+    canSave(key){
+      if(!session)return true;
+      const id='pyq_'+key.split(':').pop();
+      if(!key.startsWith(prefix(session.uid))||session.conflicts.has(id)){
+        status('A newer session is available. Close and reopen this paper to continue.');
+        return false;
+      }
+      return true;
+    },
     begin(key){
       const id='pyq_'+key.split(':').pop();
       if(session?.conflicts.delete(id)&&!session.conflicts.size)session.error='';
@@ -184,6 +216,7 @@
     paper(key,title,questions,progress){
       if(!session||!key.startsWith(prefix(session.uid)))return;
       if(!session.ready){
+        paint(session);
         const current=session;
         current.started.then(ok=>{if(ok&&current===session&&!current.values.has('pyq_'+key.split(':').pop()))window.studySync.paper(key,title,questions,progress);});
         return;
@@ -202,13 +235,29 @@
           if(result.status==='cancelled')return;
         }
         await getUser().getIdToken(true);
-        await Promise.race([connect(getUser()),new Promise(r=>setTimeout(r,9000))]);
+        const account=getUser();
+        const ready=await Promise.race([connect(account),new Promise(r=>setTimeout(()=>r(false),15000))]);
+        if(!ready){
+          if(session&&!session.ready&&!session.failed){
+            session.failed=true;session.error='Still waiting for cloud progress. Saved locally.';paint(session);
+          }
+          return;
+        }
         refreshLoginPanelDisplay();refresh();
         if(button.id==='introGoogle'){
           if(state.explorerName&&state.explorerName!=='Explorer')startApp();
-          else document.getElementById('explorerNameInput').focus();
+          else {
+            status('Google connected. Enter a name and start your expedition.');
+            document.getElementById('explorerNameInput').focus();
+          }
         }
-      }catch(e){status('Google sign-in unavailable. Allow pop-ups and retry.');}
+      }catch(e){
+        status(({
+          'auth/account-exists-with-different-credential':'Use your existing sign-in method for this email.',
+          'auth/popup-blocked':'Allow pop-ups for this site, then try Google again.',
+          'auth/network-request-failed':'Check your connection and try Google again.'
+        })[e.code]||'Unable to complete sign-in. Please try again.');
+      }
       finally{button.disabled=false;}
     },
     refresh(){if(session)paint(session);else status('Saved on this device');},
