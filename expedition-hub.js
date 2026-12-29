@@ -313,7 +313,7 @@
     if(!qs.length){panel.textContent='Questions unavailable. Try the original paper.';return;}
     const total=(qs[0].year>=2025?25:30)*(scope==='full'?3:1);
     panel.setAttribute('aria-live','polite');
-    panel.innerHTML='<p>'+qs.length+' of '+total+' questions · '+(entry.memory?'Memory-based paper · ':'')+'Publisher answers and solutions</p><button type="button" class="hub-primary">Attempt questions</button>';
+    panel.innerHTML='<p>'+qs.length+' of '+total+' questions · '+(entry.memory?'Memory-based paper · ':'')+(entry.nta?'NTA answer key · AI explanations on request':'Publisher answers and solutions')+'</p><button type="button" class="hub-primary">Attempt questions</button>';
     panel.querySelector('button').onclick=()=>{el('jeeLibraryDialog').close();runVisualPractice(qs,row.title);};
   }
   async function scanPicker(year,subject,current) {
@@ -332,6 +332,11 @@
     }
     el('scanShift').onchange=()=>{
       change();
+      if(row().subjects.includes('full')&&bank?.[row().title]){
+        for(const id of Object.keys(bank[row().title].subjects)){
+          el('scanSubject').add(new Option(subjects.find(s=>s.id===id)?.name||id,id));
+        }
+      }
       if(!row().subjects.includes('full') && bank?.[row().title])el('scanSubject').add(new Option('All subjects','full'));
       refresh();
     };
@@ -342,9 +347,10 @@
       if(el('scanSubject').value==='full'&&!row().subjects.includes('full')){
         el('scanStatus').textContent='Choose one subject to view its original pages.';return;
       }
-      const k=row().key+'_'+el('scanSubject').value;
+      const originalScope=()=>row().subjects.includes('full')?'full':el('scanSubject').value;
+      const k=row().key+'_'+originalScope();
       const doc=await fetchExpandedPyqDoc(k);
-      if(current!==requestId||k!==row().key+'_'+el('scanSubject').value)return;
+      if(current!==requestId||k!==row().key+'_'+originalScope())return;
       if(!doc.pages?.length){el('scanStatus').textContent='Could not load pages. Please retry.';return;}
       el('jeeLibraryDialog').close();
       const dlg=document.createElement('dialog');dlg.className='jee-library paper-session';document.body.append(dlg);
@@ -362,13 +368,28 @@
       get('[data-dismiss]').onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();draw();dlg.showModal();
     };
   }
+  function showRegions(container,regions,label){
+    container.replaceChildren();
+    for(const [src,x,y,w,h] of regions){
+      const canvas=document.createElement('canvas'),image=new Image();
+      canvas.width=w;canvas.height=h;canvas.style.cssText='display:block;width:100%;max-width:'+w+'px;margin:auto';
+      canvas.setAttribute('aria-label',label);
+      image.onload=()=>canvas.getContext('2d').drawImage(image,x,y,w,h,0,0,w,h);
+      image.onerror=()=>canvas.replaceWith('Scan unavailable. Please reopen the paper.');
+      image.src=src;container.append(canvas);
+    }
+  }
   function addWorkedSolution(container,q) {
     if(q.steps?.length){
       const details=document.createElement('details');
       details.className='advanced-images';
       details.innerHTML='<summary style="cursor:pointer;color:#16263e;background:white;padding:12px">View worked solution</summary>';
       details.ontoggle=()=>{
-        if(!details.open||details.querySelector('img'))return;
+        if(!details.open||details.querySelector('img,canvas'))return;
+        if(q.stepRegions){
+          const parts=document.createElement('div');details.append(parts);
+          showRegions(parts,q.stepRegions,'Worked solution');return;
+        }
         for(const src of q.steps){
           const img=new Image();img.alt='Printed solution for question '+q.number;img.src=src;details.append(img);
         }
@@ -376,7 +397,7 @@
       container.append(details);return;
     }
     if(!q.worked){
-      if(!q.images?.[0]?.startsWith('/pyq-images/shifts/'))return;
+      if(!q.ntaId&&!q.images?.[0]?.startsWith('/pyq-images/shifts/'))return;
       const button=document.createElement('button'),output=document.createElement('div');
       button.className='hub-outline';button.textContent='Explain step by step with AI';
       output.className='paper-steps';output.setAttribute('role','status');
@@ -540,7 +561,7 @@
         (q.paper ? ' · Paper ' + q.paper : '') + '</div><h2>Question ' + (index+1) + ' / ' + questions.length +
         '</h2></div><button type="button" class="hub-outline" data-close>Close ×</button></header>' +
         '<p class="library-note">Q' + q.number + ' · ' + esc(q.subject) + '</p>' +
-        '<div class="advanced-images">' + q.images.map((src,i) => '<img src="' + esc(src) + '" alt="Question ' + q.number +
+        '<div class="advanced-images">' + (q.regions?[]:q.images).map((src,i) => '<img src="' + esc(src) + '" alt="Question ' + q.number +
           ', segment ' + (i+1) + '">').join('') + '</div>' +
         (keyed ? '<div class="advanced-answer">' + (q.type === 'numeric'
           ? '<label>Numerical answer <input id="visualNumber" type="text" inputmode="decimal"></label>'
@@ -556,6 +577,7 @@
         dialog.querySelector('.library-note').textContent='Q'+q.number+' · '+q.subject+' · '+[...responses.values()].filter(r=>r.right).length+' correct of '+responses.size+' attempted';
       }
       showScore();
+      if(q.regions)showRegions(dialog.querySelector('.advanced-images'),q.regions,'Question '+q.number);
       if(!keyed)addWorkedSolution(el('visualFeedback'),q);
       dialog.querySelector('[data-close]').onclick = () => dialog.close();
       dialog.querySelector('[data-prev]').onclick = () => { if (index > 0) { index--; draw(); } };

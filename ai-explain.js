@@ -43,7 +43,7 @@ export async function onRequestPost(context) {
   }
 
   if (body.mode === 'paper') {
-    if (typeof body.image !== 'string' || !/^\/pyq-images\/shifts\/[a-f0-9]{12}\/(math|physics|chemistry)\/q[1-9]\d?-1\.jpg$/.test(body.image)) {
+    if (typeof body.image !== 'string' || !/^\/pyq-images\/converted\/c202[12]_nta[0-2]\/(physics|math|chemistry)([1-9]|[12]\d|30)\.jpg$/.test(body.image) && !/^\/pyq-images\/shifts\/[a-f0-9]{12}\/(math|physics|chemistry)\/q[1-9]\d?-1\.jpg$/.test(body.image)) {
       return json({error:'Invalid question image.'},400);
     }
     try {

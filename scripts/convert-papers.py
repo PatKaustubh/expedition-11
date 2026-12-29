@@ -20,7 +20,7 @@ def parse(job):
    pool=[w for w in words if left<=w[0]<right]
    for x,y,x1,y1,t,*_ in pool:
     if y>p.rect.height-32:continue
-    if re.fullmatch(r'[1-9]\d?\.',t) and (round(x) in (57,35,36,45,49,60,44,56,305,311,46,50,59,304)):
+    if re.fullmatch(r'[1-9]\d?\.',t) and (round(x) in (57,35,36,45,49,60,44,56,305,311,320,46,50,59,304)):
      markers.append((rid,y,int(t[:-1])))
     if t in ('Official','Ans.','Answer','Correct','Sol.','Solution:') and x-left<105:
      line=' '.join(w[4] for w in sorted(pool) if w[0]>=x-1 and abs(w[1]-y)<4)
@@ -45,7 +45,7 @@ def parse(job):
  for j,(rid,y,num) in enumerate(markers):
   start=(rid,y);stop=markers[j+1][:2] if j+1<len(markers) else (len(regions),0)
   hits=[a for a in answers if start<a[:2]<stop]
-  if hits and year==2021 and re.fullmatch(r"Sol\.\s+\([1-4]\)",hits[0][2]):hits[0]=(*hits[0][:2],hits[0][2].replace("Sol.","Ans."))
+  if hits and year==2021 and re.fullmatch(r"Sol\.\s+\(?\d+\)?",hits[0][2]):hits[0]=(*hits[0][:2],hits[0][2].replace("Sol.","Ans."))
   if not hits or hits[0][2].startswith('Sol') or hits[0][0]-rid>2:continue
   ar,ay,line=hits[0]
   if year==2021:
@@ -76,6 +76,9 @@ def parse(job):
   elif val.isalpha():continue
   code=subject+str(n)
   if code in out:continue
+  existing=A/(key+'_'+subject+'.json')
+  if os.environ.get('ONLY_MISSING') and existing.exists():
+   if any(q['number']==n for q in json.loads(existing.read_text())['questions']):continue
   imgs=crop(start,(ar,ay),code)
   if not imgs:continue
   q=dict(id=key+'-'+code,subject=subject,number=n,year=year,paperTitle=title,answer=val,type='single' if n<=20 else 'numeric',images=imgs,source=url or '',publisher=True)
@@ -83,7 +86,9 @@ def parse(job):
   if stop[0]-ar<4:q['steps']=crop((ar,ay),stop,code+'sol')
   if q.get("steps") or url:out[code]=q
  for s in set(q['subject'] for q in out.values()):
-  qs=[q for q in out.values() if q['subject']==s];save(key+'_'+s,dict(questions=qs))
+  qs=[q for q in out.values() if q['subject']==s]
+  if os.environ.get('ONLY_MISSING') and (A/(key+'_'+s+'.json')).exists():qs.extend(read(key+'_'+s)['questions'])
+  save(key+'_'+s,dict(questions=sorted(qs,key=lambda q:q['number'])))
  print(key,sub,len(out),flush=True)
 if __name__=='__main__':
  jobs=[]

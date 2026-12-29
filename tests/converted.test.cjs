@@ -8,10 +8,11 @@ test('Converted questions have subject-specific keys and local media',()=>{
    for(const q of questions){
     assert(!ids.has(q.id));ids.add(q.id);
     assert.equal(q.subject,subject);assert.equal(q.paperTitle,title);
-    assert.match(q.answer,q.type==='single'?/^[ABCD]$/:/^-?\d+(\.\d+)?$/);
-    assert(q.images.length && (q.steps?.length || q.worked?.startsWith('https://')));
+    assert.match(q.answer,q.type==='single'?/^[ABCD](\|[ABCD])*$/:/^-?\d+(\.\d+)?$/);
+    assert(q.images.length && ((q.ntaId && q.keySource && row.nta) || q.steps?.length || q.worked?.startsWith('https://')));
     for(const path of [...q.images,...q.steps||[]]){
-     assert(path.startsWith('/pyq-images/converted/'+row.key+'/'));
+     if(q.regions)assert(path.startsWith('/pyq-images/scans/scan'+row.key.slice(1)+'/'));
+     else assert(path.startsWith('/pyq-images/converted/'+row.key+'/'));
      assert(fs.statSync('.'+path).size>0);
     }
    }

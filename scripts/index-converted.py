@@ -13,7 +13,9 @@ for p in sorted(A.glob('c202*.json')):
  entry['subjects'][sub]=len(qs)
  tot[qs[0]['year']]+=len(qs)
  for q in qs:
-  assert q['subject']==sub and q['images'] and (q.get('steps') or q.get('worked')) and q['answer']
+  assert q['subject']==sub and q['images'] and (q.get('steps') or q.get('worked') or q.get("ntaId")) and q['answer']
+  if q.get("ntaId"):entry["nta"]=True
+  if q.get("regions"):continue
   if len(q.get('steps',[]))>1:
    parts=[Image.open('.'+x).convert('RGB') for x in q['steps']]
    out=Image.new('RGB',(max(x.width for x in parts),sum(x.height for x in parts)),'white')
