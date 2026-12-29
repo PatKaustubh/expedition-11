@@ -32,7 +32,7 @@
 
   function setTrack(value) {
     track = value === 'advanced' ? 'advanced' : 'main';
-    if (['papers','mainpaper','chapters'].includes(libraryMode))
+    if (['papers','mainpaper'].includes(libraryMode))
       libraryMode = track === 'advanced' ? 'papers' : 'mainpaper';
     try { localStorage.setItem('jeeTrack', track); } catch (_) {}
     refreshJeeHub();
@@ -100,7 +100,7 @@
     el('hubTrack').innerHTML = trackButtons();
     el('hubFeatureTitle').textContent = 'Practice for ' + trackName();
     el('hubFeatureDesc').textContent = track === 'advanced'
-      ? 'Practice actual JEE Advanced questions by subject from the 2025 paper.'
+      ? 'Practice original JEE Advanced papers by subject and year.'
       : 'Build accuracy with chapter practice and focused revision.';
     el('hubGreeting').textContent = 'Welcome back, ' + (state.explorerName || 'Explorer') + ' · Class ' + (state.standard || '11');
     document.querySelectorAll('#jeeHub [data-class]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.class === (state.standard || '11'))));
@@ -134,7 +134,7 @@
     dialog.innerHTML = '<div class="library-shell"><header class="library-header"><div><div class="hub-kicker">JEE WORKSPACE</div><h2>Practice library</h2></div>' +
       '<button type="button" class="hub-outline" data-lib-close aria-label="Close practice library">Close ×</button></header>' +
       '<div class="library-controls"><div id="libraryTrack">' + trackButtons() + '</div>' +
-      '<div class="hub-segment"><button type="button" data-mode="mainpaper">Main 2021</button><button type="button" data-mode="papers">Advanced 2025</button><button type="button" data-mode="chapters">Foundation</button><button type="button" data-mode="pyqs">Archive</button></div>' +
+      '<div class="hub-segment"><button type="button" data-mode="mainpaper">JEE Main</button><button type="button" data-mode="papers">JEE Advanced</button><button type="button" data-mode="chapters">Chapter practice</button><button type="button" data-mode="pyqs">Legacy archive</button></div>' +
       '<div class="hub-segment"><button type="button" data-class="11">Class 11</button><button type="button" data-class="12">Class 12</button></div></div>' +
       '<div id="librarySubjects" class="library-subjects"></div><div id="libraryContent"></div></div>';
     document.body.append(dialog);
@@ -148,7 +148,13 @@
       if (b.dataset.mode) { libraryMode = b.dataset.mode; if (libraryMode === 'papers' || libraryMode === 'mainpaper') { track = libraryMode === 'papers' ? 'advanced' : 'main'; try { localStorage.setItem('jeeTrack', track); } catch (_) {} refreshJeeHub(); } requestId++; return renderLibrary(); }
       if (b.dataset.libSubject) { librarySubject = b.dataset.libSubject; selectedYear = ''; query = ''; requestId++; return renderLibrary(); }
       if (b.hasAttribute('data-start-main')) return startMainPractice();
-      if (b.hasAttribute('data-start-paper')) return startAdvancedPractice();
+      if (b.hasAttribute('data-start-visual')) return startVisualPractice();
+      if (b.hasAttribute('data-view-main-pages')) {
+        dialog.close();
+        el('pyqViewerModal').classList.add('jee-practice-session');
+        return renderPyqViewer('JEE Main source pages · ' + librarySubject + ' · ' + mainYear,
+          mainPages.map(p => ({ ...p, subject: librarySubject, year: Number(mainYear) })));
+      }
       if (b.dataset.chapter) return launchChapter(b.dataset.chapter, b);
       if (b.hasAttribute('data-start-pyq')) return launchPyq();
       if (b.hasAttribute('data-view-records')) {
@@ -165,7 +171,7 @@
   }
   function openJeeLibrary(mode = 'chapters', subject = 'math') {
     ensureDialog();
-    libraryMode = mode === 'pyqs' ? 'pyqs' : mode === 'foundation' ? 'chapters' : track === 'advanced' ? 'papers' : 'mainpaper';
+    libraryMode = mode === 'foundation' ? 'chapters' : track === 'advanced' ? 'papers' : 'mainpaper';
     librarySubject = subjects.some(s => s.id === subject) ? subject : 'math';
     query = ''; selectedYear = ''; archiveFilter = 'all'; requestId++;
     renderLibrary();
@@ -258,36 +264,58 @@
     if (!msg) { msg = document.createElement('p'); msg.id = 'libraryMessage'; msg.className = 'library-note'; el('libraryContent').prepend(msg); }
     msg.textContent = message;
   }
-  let mainSource = [];
+  let mainSource = [], mainPages = [], mainYear = '2026', advancedYear = '2026', visualSet = [];
+  const expandedYears = [2023, 2024, 2025, 2026];
+  function yearOptions(years, selected) {
+    return years.map(y => '<option value="' + y + '"' + (String(y) === selected ? ' selected' : '') + '>' + y + '</option>').join('');
+  }
   async function renderMainLibrary() {
-    const current = ++requestId;
-    const content = el('libraryContent');
+    const current = ++requestId, content = el('libraryContent');
     content.innerHTML = '<p class="library-note">Loading JEE Main archive…</p>';
-    const data = await pyqSnapshot(librarySubject + '_2021');
+    const years = [2021, 2022, ...expandedYears];
+    content.innerHTML = '<div class="library-filters"><label>Exam year<select id="mainYear">' + yearOptions(years, mainYear) +
+      '</select></label></div><div id="mainYearContent" class="library-note">Loading…</div>';
+    el('mainYear').onchange = e => { mainYear = e.target.value; renderMainLibrary(); };
+    const year = Number(mainYear), subject = librarySubject;
+    if (year < 2023) {
+      const data = await fetchPyqData(subject, year);
+      if (current !== requestId || libraryMode !== 'mainpaper') return;
+      mainSource = (data.questions || []).filter(isPyqQuestionUsable);
+      mainPages = data.pages || [];
+      el('mainYearContent').innerHTML = '<h3>JEE Main ' + year + '</h3><p>' + mainSource.length +
+        ' readable extracted questions. Source text may contain extraction errors.</p>' +
+        '<div class="library-filters"><label>Set size<select id="mainCount"><option>5</option><option selected>10</option><option>20</option></select></label></div>' +
+        (mainSource.length ? '<button type="button" class="hub-primary" data-start-main>Start practice</button>' : '') +
+        (mainPages.length ? ' <button type="button" class="hub-outline" data-view-main-pages>Read source pages</button>' : '');
+      return;
+    }
+    const [visual, catalog] = await Promise.all([
+      fetchExpandedPyqDoc('mainVisual_' + subject + '_' + year),
+      fetchExpandedPyqDoc('mainPapers_' + year)
+    ]);
     if (current !== requestId || libraryMode !== 'mainpaper') return;
-    mainSource = (data.questions || []).filter(isPyqQuestionUsable);
-    content.innerHTML = '<div class="advanced-source"><div class="hub-kicker">JEE MAIN 2021 · SOURCE ARCHIVE</div>' +
-      '<h3>JEE Main questions</h3><p>' + mainSource.length + ' readable extracted questions for this subject.</p>' +
-      '<div class="library-filters"><label>Set size<select id="mainCount"><option>5</option><option selected>10</option><option>20</option></select></label></div>' +
-      '<button type="button" class="hub-primary" data-start-main>Start JEE Main practice</button>' +
-      '<p class="library-note">Source: supplied September 2021 paper archive. Extracted text may contain OCR errors. ' +
-      'Use Archive to browse all source records.</p></div>';
-    content.querySelector('[data-start-main]').disabled = !mainSource.length;
+    visualSet = Array.isArray(visual.questions) ? visual.questions : [];
+    const papers = Array.isArray(catalog.papers) ? catalog.papers : [];
+    el('mainYearContent').innerHTML = '<h3>JEE Main ' + year + '</h3><p>' + visualSet.length +
+      ' visual questions from one NTA paper. Questions matched to the final key can be checked in the viewer.</p>' +
+      (visualSet.length ? '<p>' + esc(visualSet[0].paperTitle) + '</p><button type="button" class="hub-primary" data-start-visual>Browse subject questions</button>' : '') +
+      '<details class="paper-links"><summary>Official papers · ' + papers.length + ' shifts</summary><p>Each PDF contains all three subjects.</p>' +
+      papers.map(p => '<p><a href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer">' + esc(p.title) + ' ↗</a></p>').join('') + '</details>';
   }
   function startMainPractice() {
     if (!mainSource.length) return;
     let seen = {};
-    try { seen = JSON.parse(localStorage.getItem('main2021Seen') || '{}'); } catch (_) {}
+    try { seen = JSON.parse(localStorage.getItem('mainSeen') || '{}'); } catch (_) {}
     const subject = librarySubject, sub = subjects.find(s => s.id === subject);
-    const pool = Factory.shuffleArray(mainSource.map((q,i) => ({q, id: subject + '-' + i})));
+    const pool = Factory.shuffleArray(mainSource.map((q,i) => ({q, id: subject + '-' + mainYear + '-' + i})));
     pool.sort((a,b) => (seen[a.id] || 0) - (seen[b.id] || 0));
     const picked = pool.slice(0, Number(el('mainCount').value));
     picked.forEach(x => { seen[x.id] = (seen[x.id] || 0) + 1; });
-    try { localStorage.setItem('main2021Seen', JSON.stringify(seen)); } catch (_) {}
+    try { localStorage.setItem('mainSeen', JSON.stringify(seen)); } catch (_) {}
     el('jeeLibraryDialog').close();
     el('pyqViewerModal').classList.add('jee-practice-session');
-    startPyqQuiz('JEE Main 2021 · ' + sub.name + ' · ' + Date.now(),
-      picked.map(x => ({ ...x.q, year: 2021, subjectName: sub.name })));
+    startPyqQuiz('JEE Main ' + mainYear + ' · ' + sub.name + ' · ' + Date.now(),
+      picked.map(x => ({ ...x.q, year: Number(mainYear), subjectName: sub.name })));
   }
   function shuffleFoundationOptions(questions) {
     const groups = new Map();
@@ -317,44 +345,97 @@
     }).catch(e => { advancedManifest = null; throw e; });
     return advancedManifest;
   }
+  let advancedSet = [];
   async function renderAdvancedLibrary() {
-    const current = ++requestId;
-    const content = el('libraryContent');
-    content.innerHTML = '<p class="library-note">Loading JEE Advanced paper…</p>';
-    try {
-      const all = await getAdvancedManifest();
-      if (current !== requestId || libraryMode !== 'papers') return;
-      const qs = all.filter(q => q.subject === librarySubject);
-      content.innerHTML = '<div class="advanced-source"><div class="hub-kicker">JEE ADVANCED 2025 · PAPER 1</div>' +
-        '<h3>Actual exam questions</h3><p>' + qs.length + ' questions for this subject. Includes single correct, multiple correct and numerical answers.</p>' +
-        '<div class="library-filters"><label>Question type<select id="advancedType"><option value="all">All types</option>' +
-        '<option value="single">Single correct / matching</option><option value="multiple">Multiple correct</option><option value="numeric">Numerical</option></select></label>' +
-        '<label>Set size<select id="advancedCount"><option>5</option><option selected>10</option><option>16</option></select></label></div>' +
-        '<p class="library-note" id="advancedAvailability"></p><button type="button" class="hub-primary" data-start-paper>Start paper practice</button>' +
-        '<p class="library-note">Answers follow the final key. Questions retain their original option labels and diagrams. ' +
-        '<a href="https://www.jeeadv.ac.in/documents/p1_solutions_final.pdf" target="_blank" rel="noopener">View final key</a></p></div>';
-      const update = () => {
-        const type = el('advancedType').value;
-        const count = qs.filter(q => type === 'all' || q.type === type).length;
-        el('advancedAvailability').textContent = Math.min(count, Number(el('advancedCount').value)) + ' of ' + count + ' available questions in this set';
-      };
-      el('advancedType').onchange = update; el('advancedCount').onchange = update; update();
-    } catch (_) {
-      if (current === requestId) content.innerHTML = '<p class="library-empty">The paper could not be loaded. Please retry.</p>';
-    }
+    const current = ++requestId, content = el('libraryContent');
+    content.innerHTML = '<div class="library-filters"><label>Exam year<select id="advancedYear">' +
+      yearOptions(expandedYears, advancedYear) + '</select></label></div><div id="advancedYearContent" class="library-note">Loading…</div>';
+    el('advancedYear').onchange = e => { advancedYear = e.target.value; renderAdvancedLibrary(); };
+    const data = await fetchExpandedPyqDoc('advanced_' + librarySubject + '_' + advancedYear);
+    if (current !== requestId || libraryMode !== 'papers') return;
+    advancedSet = Array.isArray(data.questions) ? data.questions : [];
+    el('advancedYearContent').innerHTML = '<h3>JEE Advanced ' + advancedYear + '</h3><p>' + advancedSet.length +
+      ' original questions across Papers 1 and 2. Diagrams and option labels are preserved.</p>' +
+      '<div class="library-filters"><label>Paper<select id="advancedPaper"><option value="all">Both papers</option><option value="1">Paper 1</option><option value="2">Paper 2</option></select></label></div>' +
+      '<p>' + (advancedSet.some(q => q.answer) ? 'Verified keys are available where supplied by the source.' : 'Answer keys are unavailable for this year. Browse in self-study mode.') +
+      '</p><button type="button" class="hub-primary" data-start-visual ' + (!advancedSet.length ? 'disabled' : '') + '>Browse subject questions</button>';
   }
-  async function startAdvancedPractice() {
-    const all = await getAdvancedManifest();
-    if (libraryMode !== 'papers' || !el('jeeLibraryDialog').open) return;
-    const type = el('advancedType').value, count = Number(el('advancedCount').value);
-    let seen = {};
-    try { seen = JSON.parse(localStorage.getItem('advanced2025Seen') || '{}'); } catch (_) {}
-    const pool = Factory.shuffleArray(all.filter(q => q.subject === librarySubject && (type === 'all' || q.type === type)));
-    pool.sort((a,b) => (seen[a.id] || 0) - (seen[b.id] || 0));
-    const questions = pool.slice(0, count);
-    if (!questions.length) return;
+  function startVisualPractice() {
+    const advanced = libraryMode === 'papers';
+    let qs = advanced ? advancedSet : visualSet;
+    if (advanced) {
+      const paper = el('advancedPaper').value;
+      if (paper !== 'all') qs = qs.filter(q => String(q.paper) === paper);
+    }
+    if (!qs.length) return;
     el('jeeLibraryDialog').close();
-    runAdvancedPractice(questions, seen);
+    runVisualPractice(qs, advanced ? 'JEE Advanced ' + advancedYear : 'JEE Main ' + mainYear);
+  }
+  function numericMatches(value, key) {
+    const clean = String(key).replace(/[\[\]]/g, '').replace(/−/g, '-').trim();
+    return clean.split(/\s+OR\s+/i).some(part => {
+      const bounds = part.split(/\s+to\s+|:/i).map(Number);
+      return bounds.every(Number.isFinite) && (bounds.length === 2
+        ? value >= bounds[0] && value <= bounds[1] : Math.abs(value - bounds[0]) < 1e-9);
+    });
+  }
+  function runVisualPractice(questions, title) {
+    let dialog = el('visualPracticeDialog');
+    if (!dialog) {
+      dialog = document.createElement('dialog'); dialog.id = 'visualPracticeDialog'; dialog.className = 'jee-library';
+      document.body.append(dialog);
+    }
+    let index = 0, selected = new Set(), checked = false;
+    function draw() {
+      selected = new Set(); checked = false;
+      const q = questions[index], keyed = Boolean(q.answer) && q.type !== 'unknown';
+      dialog.innerHTML = '<div class="library-shell"><header class="library-header"><div><div class="hub-kicker">' + esc(title) +
+        (q.paper ? ' · Paper ' + q.paper : '') + '</div><h2>Question ' + (index+1) + ' / ' + questions.length +
+        '</h2></div><button type="button" class="hub-outline" data-close>Close ×</button></header>' +
+        '<p class="library-note">Original Q' + q.number + ' · ' + esc(q.subject) + '</p>' +
+        '<div class="advanced-images">' + q.images.map((src,i) => '<img src="' + esc(src) + '" alt="Question ' + q.number +
+          ', segment ' + (i+1) + '">').join('') + '</div>' +
+        (keyed ? '<div class="advanced-answer">' + (q.type === 'numeric'
+          ? '<label>Numerical answer <input id="visualNumber" type="text" inputmode="decimal"></label>'
+          : ['A','B','C','D'].map(a => '<button type="button" class="hub-outline" data-answer="' + a + '" aria-pressed="false">' + a + '</button>').join('')) +
+          '</div><button type="button" class="hub-primary" data-check>Check answer</button>'
+          : '<p class="library-note">Self-study · No verified answer key is available for this question.</p>') +
+        '<div id="visualFeedback" role="status"></div><div class="advanced-answer">' +
+        '<button type="button" class="hub-outline" data-prev ' + (index === 0 ? 'disabled' : '') + '>Previous</button>' +
+        '<button type="button" class="hub-outline" data-next>' + (index === questions.length-1 ? 'Done' : 'Next') + '</button>' +
+        '<a href="' + esc(q.source) + '" target="_blank" rel="noopener noreferrer">Source paper ↗</a>' +
+        (q.keySource ? '<a href="' + esc(q.keySource) + '" target="_blank" rel="noopener noreferrer">NTA final key ↗</a>' : '') + '</div></div>';
+      dialog.querySelector('[data-close]').onclick = () => dialog.close();
+      dialog.querySelector('[data-prev]').onclick = () => { if (index > 0) { index--; draw(); } };
+      dialog.querySelector('[data-next]').onclick = () => { if (index+1 < questions.length) { index++; draw(); } else dialog.close(); };
+      dialog.querySelectorAll('[data-answer]').forEach(b => b.onclick = () => {
+        if (checked) return;
+        const a = b.dataset.answer;
+        if (q.type !== 'multiple') selected.clear();
+        if (q.type === 'multiple' && selected.has(a)) selected.delete(a); else selected.add(a);
+        dialog.querySelectorAll('[data-answer]').forEach(x => x.setAttribute('aria-pressed', String(selected.has(x.dataset.answer))));
+      });
+      const check = dialog.querySelector('[data-check]');
+      if (check) check.onclick = () => {
+        const feedback = el('visualFeedback');
+        if (checked) return;
+        let right;
+        if (q.type === 'numeric') {
+          const raw = el('visualNumber').value.trim(), value = Number(raw);
+          if (!raw || !Number.isFinite(value)) { feedback.textContent = 'Enter a numerical value.'; return; }
+          right = numericMatches(value, q.answer);
+        } else {
+          if (!selected.size) { feedback.textContent = 'Choose an option first.'; return; }
+          const chosen = [...selected].sort().join(',');
+          right = q.answer.split('|').some(key => chosen === key.split(',').sort().join(','));
+        }
+        checked = true;
+        feedback.className = 'visual-feedback ' + (right ? 'correct' : 'wrong');
+        feedback.textContent = (right ? 'Correct. ' : 'Incorrect. ') + 'Source key · ' + q.answer;
+      };
+      dialog.scrollTop = 0;
+    }
+    draw(); if (!dialog.open) dialog.showModal();
   }
   function runAdvancedPractice(questions, seen, challengeInfo = null) {
     let dialog = el('advancedPracticeDialog');

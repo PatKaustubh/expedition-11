@@ -10,7 +10,7 @@ const output = path.resolve(__dirname, '../pyq-archive');
   fs.mkdirSync(output, { recursive: true });
   const manifest = { math: [], physics: [], chemistry: [] };
   for (const doc of snap.docs) {
-    const match = /^(math|physics|chemistry)_(d{4})$/.exec(doc.id);
+    const match = /^(math|physics|chemistry)_(\d{4})$/.exec(doc.id);
     if (!match) continue;
     const [, subject, year] = match;
     const data = doc.data();

@@ -14,6 +14,7 @@
 // ship publicly.
 
 const MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8-fast';
+const FALLBACK_MODEL = '@cf/meta/llama-3.2-3b-instruct';
 
 const TUTOR_VOICE =
   'You are a friendly, sharp tutor for Indian Class 11 and 12 JEE aspirants (Math, ' +
@@ -27,7 +28,7 @@ export async function onRequestPost(context) {
   if (!env.AI) {
     return json(
       { error: 'AI binding not configured on this Pages project yet.' },
-      500
+      503
     );
   }
 
@@ -79,15 +80,16 @@ export async function onRequestPost(context) {
     ];
   }
 
-  try {
-    const aiResp = await env.AI.run(MODEL, { messages, max_tokens: 512 });
-    const answer = aiResp?.response || aiResp?.result?.response || '';
-    if (!answer) return json({ error: 'AI returned an empty response — try rephrasing.' }, 502);
-    return json({ answer });
-  } catch (e) {
-    console.error('[AI] inference failed', String(e?.code || e?.name || 'unknown'));
-    return json({ error: 'AI request failed. Please try again in a moment.' }, 502);
+  for (const model of [MODEL, FALLBACK_MODEL]) {
+    try {
+      const aiResp = await env.AI.run(model, { messages, max_tokens: 512 });
+      const answer = aiResp?.response || aiResp?.result?.response || '';
+      if (typeof answer === 'string' && answer.trim()) return json({ answer });
+    } catch (e) {
+      console.error('[AI] inference failed', model, String(e?.code || e?.name || 'unknown'));
+    }
   }
+  return json({ error: 'The AI tutor is temporarily unavailable. Please try again shortly.' }, 503);
 }
 
 function json(obj, status = 200) {

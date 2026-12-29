@@ -8074,7 +8074,6 @@ const _pyqPageCache = new Map(); // `${subjectId}_${year}` -> { pages, questions
 // Public archive snapshots keep previously published PYQs accessible when
 // Firestore is offline or App Check rejects the browser. Live data is preferred.
 const pyqSnapshotCache = new Map();
-let pyqLiveUnavailable = false;
 async function pyqSnapshot(name) {
   if (!pyqSnapshotCache.has(name)) {
     pyqSnapshotCache.set(name, fetch('/pyq-archive/' + name + '.json').then(r => {
@@ -8085,7 +8084,7 @@ async function pyqSnapshot(name) {
   return pyqSnapshotCache.get(name);
 }
 async function pyqLiveDoc(id) {
-  if (!firestoreReady || !firestoreDb || pyqLiveUnavailable) return null;
+  if (!firestoreReady || !firestoreDb) return null;
   try {
     if (typeof firebase !== 'undefined' && !firebase.auth().currentUser) {
       await Promise.race([
@@ -8097,14 +8096,19 @@ async function pyqLiveDoc(id) {
     }
     const snap = await Promise.race([
       firestoreDb.collection('pyqBank').doc(id).get({ source: 'server' }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 3000))
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 6000))
     ]);
     return snap.exists ? snap.data() : null;
   } catch (err) {
-    pyqLiveUnavailable = true;
-    console.warn('[PYQ] Live archive unavailable; using published snapshot.', err.code || 'network');
+    console.warn('[PYQ] Live archive request failed; using published snapshot.', err.code || 'network');
     return null;
   }
+}
+// Expanded records use separate IDs so Main and Advanced never overwrite
+// the original subject/year archive. Retry live access on each request.
+async function fetchExpandedPyqDoc(id, snapshotName = id) {
+  const live = await pyqLiveDoc(id);
+  return live || await pyqSnapshot(snapshotName);
 }
 async function fetchPyqAvailability() {
   if (pyqAvailability) return pyqAvailability;

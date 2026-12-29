@@ -399,3 +399,38 @@ body.theme-light #pyqViewerModal #pyqViewerBody {
 
 .pyq-explanation-text p { margin: 0 0 10px; }
 .pyq-explanation-text p:last-child { margin-bottom: 0; }
+
+/* Source papers and answer feedback stay readable in both site themes. */
+.jee-library .advanced-images {
+  border: 1px solid #dce3ed;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.jee-library .advanced-images img { max-width: 100%; }
+.jee-library .paper-links { margin: 18px 0; color: #34435b; }
+.jee-library .paper-links summary { cursor: pointer; font-weight: 650; }
+.jee-library a { color: #304bb0; text-decoration: underline; }
+.jee-library .visual-feedback {
+  padding: 12px 16px;
+  margin: 12px 0;
+  border-radius: 10px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.jee-library .visual-feedback.correct { color: #14523f; background: #e5f5ee; }
+.jee-library .visual-feedback.wrong { color: #792334; background: #fff0f1; }
+body.theme-light #pyqViewerModal .feedback,
+body.theme-light #pyqViewerModal .feedback * {
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+}
+#jeeHub .hub-audio:focus-visible,
+.jee-library button:focus-visible,
+.jee-library a:focus-visible {
+  outline: 3px solid #526cc8;
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .jee-library .advanced-answer { gap: 8px; }
+  .jee-library .library-shell { padding: 16px; }
+}

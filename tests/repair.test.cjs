@@ -15,11 +15,16 @@ const path = require('node:path');
     })
   });
   assert.equal((await send(null)).status, 400);
-  assert.equal((await send({question:'Explain vectors'}, {})).status, 500);
+  assert.equal((await send({question:'Explain vectors'}, {})).status, 503);
   const result = await send({mode:'doubt',question:'Explain vectors'});
   assert.equal(result.status, 200);
   assert.equal((await result.json()).answer, 'Worked explanation');
   assert.equal(model, '@cf/meta/llama-3.1-8b-instruct-fp8-fast');
+  const fallback = await send({question:'Explain vectors'}, { AI: { run: async id => {
+    if (id.includes('3.1')) throw Error('temporary failure');
+    return { response: 'Fallback explanation' };
+  } } });
+  assert.equal((await fallback.json()).answer, 'Fallback explanation');
   const archive = path.resolve(__dirname, '../pyq-archive');
   const manifest = JSON.parse(fs.readFileSync(path.join(archive,'availability.json')));
   for (const [subject, years] of Object.entries(manifest)) for (const year of years) {
