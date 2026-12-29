@@ -58,12 +58,14 @@ export async function onRequestPost(context) {
         (key ? 'The archive answer is '+key+'. Report any discrepancy instead of forcing agreement.' : 'No official key available.');
       const result = await env.AI.run('@cf/google/gemma-4-26b-a4b-it',{
         messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+btoa(raw)}}]}],
-        max_tokens:1500
+        max_tokens:2400, chat_template_kwargs:{enable_thinking:false}
       });
-      const answer=result?.choices?.[0]?.message?.content || result?.response;
+      const choice=result?.choices?.[0] || result?.result?.choices?.[0];
+      const answer=choice?.message?.content || result?.response || result?.result?.response;
       if(typeof answer==='string' && answer.trim())return json({answer});
-    } catch (e) { console.error('Paper solution unavailable',e?.code || e?.name); }
-    return json({error:'Solution unavailable.'},503);
+      return json({error:'Solution unavailable.',reason:choice?.finish_reason || 'empty'},503);
+    } catch (e) { console.error('Paper solution unavailable',e?.code || e?.name); return json({error:'Solution unavailable.',reason:Number(e?.code)||'inference'},503); }
+
   }
 
   const mode = body.mode === 'mistake' ? 'mistake' : 'doubt';
