@@ -241,6 +241,13 @@
       const recentSet = new Set(Array.isArray(recent) ? recent : []);
       const candidates = Factory.shuffleArray(questions || []).filter(q => {
         if (!q || typeof q.q !== 'string' || !Array.isArray(q.opts) || q.opts.length < 2 || !Number.isInteger(q.ans) || q.ans < 0 || q.ans >= q.opts.length) return false;
+        const options = q.opts.map(o => String(o).trim().toLowerCase().replace(/\s+/g, ' '));
+        if (new Set(options).size !== options.length || options.some(o => !o)) return false;
+        // Exclude explicit numerical contradictions found in some generated
+        // explanations, such as "Thus x = 36" with 360 marked correct.
+        const conclusion = String(q.exp || '').match(/(?:thus|therefore|hence)\s+(?:[a-z]\s*=\s*|(?:the\s+)?answer\s+is\s*)(-?\d+(?:\.\d+)?)\s*[.!]?\s*$/i);
+        if (conclusion && /^-?\d+(?:\.\d+)?$/.test(options[q.ans]) &&
+            Number(conclusion[1]) !== Number(options[q.ans])) return false;
         const key = keyFor(q);
         if (seen.has(key)) return false;
         seen.add(key); return true;
