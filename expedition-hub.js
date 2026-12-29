@@ -300,18 +300,48 @@
     try{notes.value=localStorage.getItem(key)||'';}catch{}
     notes.oninput=()=>{try{localStorage.setItem(key,notes.value);}catch{}};
   }
+  async function convertedPractice(panel,row,bank,scope,current) {
+    const entry=bank?.[row.title];
+    panel.textContent='Original paper only · Self-check';
+    if(!entry)return;
+    const ids=Object.keys(entry.subjects).filter(s=>scope==='full'||s===scope);
+    if(!ids.length)return;
+    panel.textContent='Loading questions…';
+    const docs=await Promise.all(ids.map(s=>fetchExpandedPyqDoc(entry.key+'_'+s)));
+    if(current!==requestId||!panel.isConnected)return;
+    const qs=docs.flatMap(d=>d?.questions||[]);
+    if(!qs.length){panel.textContent='Questions unavailable. Try the original paper.';return;}
+    const total=(qs[0].year>=2025?25:30)*(scope==='full'?3:1);
+    panel.setAttribute('aria-live','polite');
+    panel.innerHTML='<p>'+qs.length+' of '+total+' questions · '+(entry.memory?'Memory-based paper · ':'')+'Publisher answers and solutions</p><button type="button" class="hub-primary">Attempt questions</button>';
+    panel.querySelector('button').onclick=()=>{el('jeeLibraryDialog').close();runVisualPractice(qs,row.title);};
+  }
   async function scanPicker(year,subject,current) {
-    const [index,extra,supplements]=await Promise.all(['scanIndex','paperExtras','ntaSupplements'].map(k=>fetchExpandedPyqDoc(k)));
+    const [index,extra,supplements,bank]=await Promise.all(['scanIndex','paperExtras','ntaSupplements','convertedIndex'].map(k=>fetchExpandedPyqDoc(k)));
     if(current!==requestId)return;
     const rows=[...(index[year]||[]),...[...(extra[year]||[]),...(supplements[year]||[])].map(r=>({...r,subjects:Object.keys(r.files)}))], panel=el('mainYearContent');
     if(!rows.length){panel.textContent='Shifts unavailable. Please retry.';return;}
-    panel.innerHTML='<div class="library-filters"><label>Exam shift<select id="scanShift">'+rows.map((r,i)=>'<option value="'+i+'">'+esc(r.title)+(r.files?' · PDF':'')+'</option>').join('')+'</select></label><label>Practice<select id="scanSubject"></select></label></div><p>Original solved pages · Uncover the questions gradually and compare your notes with the printed solutions. Self-checked only.</p><button class="hub-primary" id="openScan">Practice from paper</button> <button class="hub-outline" id="oldBank">Original archive</button><p role="status" id="scanStatus"></p>';
+    panel.innerHTML='<div class="library-filters"><label>Exam shift<select id="scanShift">'+rows.map((r,i)=>'<option value="'+i+'">'+esc(r.title)+(r.files?' · PDF':'')+'</option>').join('')+'</select></label><label>Practice<select id="scanSubject"></select></label></div><p></p><div id="gradedScan"></div><p></p><button class="hub-primary" id="openScan">Original paper</button> <button class="hub-outline" id="oldBank">Original archive</button><p role="status" id="scanStatus"></p>';
     const row=()=>rows[Number(el('scanShift').value)];
     const change=()=>{el('scanStatus').replaceChildren();el('scanSubject').innerHTML=row().subjects.map(id=>'<option value="'+id+'" '+(subject===id?'selected':'')+'>'+esc(subjects.find(s=>s.id===id)?.name||'Full paper')+'</option>').join('');};
-    el('scanShift').onchange=change;change();
+    function refresh(){
+      el('scanStatus').replaceChildren();
+      const panel=document.createElement('div');
+      el('gradedScan').replaceChildren(panel);
+      convertedPractice(panel,row(),bank,el('scanSubject').value,current);
+    }
+    el('scanShift').onchange=()=>{
+      change();
+      if(!row().subjects.includes('full') && bank?.[row().title])el('scanSubject').add(new Option('All subjects','full'));
+      refresh();
+    };
+    el('scanSubject').onchange=refresh;el('scanShift').onchange();
     el('oldBank').onclick=()=>{libraryMode='pyqs';selectedYear=String(year);renderLibrary();};
     el('openScan').onclick=async()=>{
       if(row().files)return showPaperPreview(el('scanStatus'),row(),subject);
+      if(el('scanSubject').value==='full'&&!row().subjects.includes('full')){
+        el('scanStatus').textContent='Choose one subject to view its original pages.';return;
+      }
       const k=row().key+'_'+el('scanSubject').value;
       const doc=await fetchExpandedPyqDoc(k);
       if(current!==requestId||k!==row().key+'_'+el('scanSubject').value)return;
@@ -333,6 +363,18 @@
     };
   }
   function addWorkedSolution(container,q) {
+    if(q.steps?.length){
+      const details=document.createElement('details');
+      details.className='advanced-images';
+      details.innerHTML='<summary style="cursor:pointer;color:#16263e;background:white;padding:12px">View worked solution</summary>';
+      details.ontoggle=()=>{
+        if(!details.open||details.querySelector('img'))return;
+        for(const src of q.steps){
+          const img=new Image();img.alt='Printed solution for question '+q.number;img.src=src;details.append(img);
+        }
+      };
+      container.append(details);return;
+    }
     if(!q.worked){
       if(!q.images?.[0]?.startsWith('/pyq-images/shifts/'))return;
       const button=document.createElement('button'),output=document.createElement('div');
@@ -350,9 +392,9 @@
       };return;
     }
     const url=new URL(q.worked);
-    if(url.protocol!=='https:'||!['cdn1.byjus.com','www.allenoverseas.com','allenwebsite-general.s3.ap-south-1.amazonaws.com','d23hiuzhfk4xdw.cloudfront.net'].includes(url.hostname))return;
+    if(url.protocol!=='https:'||!['static.zollege.in','image-static.collegedunia.com','www.esaral.com','cdn1.byjus.com','www.allenoverseas.com','allenwebsite-general.s3.ap-south-1.amazonaws.com','d23hiuzhfk4xdw.cloudfront.net'].includes(url.hostname))return;
     const details=document.createElement('details');
-    const label=document.createElement('summary');label.textContent='View worked solution · Q'+q.number+' · '+(q.year===2023?'BYJU’S':'ALLEN');
+    const label=document.createElement('summary');label.textContent='View worked solution · Q'+q.number+' · '+(q.publisher?'Publisher':q.year===2023?'BYJU’S':'ALLEN');
     label.style.cssText='padding:14px 0;cursor:pointer;font-weight:700';
     const link=document.createElement('a');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open PDF separately if preview is unavailable';
     details.append(label,link);container.append(details);
@@ -371,7 +413,7 @@
     el('mainYear').onchange = e => { mainYear = e.target.value; renderMainLibrary(); };
     const year = Number(mainYear), subject = librarySubject;
     if(year<2023)return scanPicker(year,subject,current);
-    const [index,extra] = await Promise.all(['shiftIndex','paperExtras'].map(k=>fetchExpandedPyqDoc(k)));
+    const [index,extra,bank] = await Promise.all(['shiftIndex','paperExtras','convertedIndex'].map(k=>fetchExpandedPyqDoc(k)));
     if (current !== requestId) return;
     const rows = [...(index[year]||[]),...(extra[year]||[])];
     const panel = el('mainYearContent');
@@ -384,7 +426,15 @@
     async function loadShift() {
       const token = ++generation, row = rows[Number(el('mainShift').value)];
       const status = el('shiftStatus');
-      el('mainScope').parentElement.hidden=!!row.files;
+      el('mainScope').parentElement.hidden=!!row.files&&!bank?.[row.title];
+      if(row.files&&bank?.[row.title]){
+        const panel=document.createElement('div'),original=document.createElement('button');
+        original.className='hub-outline';original.textContent='Original paper';
+        const preview=document.createElement('div');preview.id='scanStatus';
+        original.onclick=()=>showPaperPreview(preview,row,subject);
+        status.replaceChildren(panel,original,preview);
+        return convertedPractice(panel,row,bank,el('mainScope').value==='full'?'full':subject,current);
+      }
       if(row.files)return showPaperPreview(status,row,subject);
       status.textContent = 'Loading questions…';
       const ids = el('mainScope').value === 'full' ? ['math','physics','chemistry'] : [subject];
@@ -489,19 +539,23 @@
       dialog.innerHTML = '<div class="library-shell"><header class="library-header"><div><div class="hub-kicker">' + esc(title) +
         (q.paper ? ' · Paper ' + q.paper : '') + '</div><h2>Question ' + (index+1) + ' / ' + questions.length +
         '</h2></div><button type="button" class="hub-outline" data-close>Close ×</button></header>' +
-        '<p class="library-note">Original Q' + q.number + ' · ' + esc(q.subject) + '</p>' +
+        '<p class="library-note">Q' + q.number + ' · ' + esc(q.subject) + '</p>' +
         '<div class="advanced-images">' + q.images.map((src,i) => '<img src="' + esc(src) + '" alt="Question ' + q.number +
           ', segment ' + (i+1) + '">').join('') + '</div>' +
         (keyed ? '<div class="advanced-answer">' + (q.type === 'numeric'
           ? '<label>Numerical answer <input id="visualNumber" type="text" inputmode="decimal"></label>'
-          : ['A','B','C','D'].map(a => '<button type="button" class="hub-outline" data-answer="' + a + '" aria-pressed="false">' + a + '</button>').join('')) +
+          : ['A','B','C','D'].map(a => '<button type="button" class="hub-outline" data-answer="' + a + '" aria-pressed="false">' + a + (q.publisher?' · '+('ABCD'.indexOf(a)+1):'') + '</button>').join('')) +
           '</div><button type="button" class="hub-primary" data-check>Check answer</button>'
           : '<p class="library-note">Self-study · No verified answer key is available for this question.</p>') +
         '<div id="visualFeedback" role="status"></div><div class="advanced-answer">' +
         '<button type="button" class="hub-outline" data-prev ' + (index === 0 ? 'disabled' : '') + '>Previous</button>' +
         '<button type="button" class="hub-outline" data-next>' + (index === questions.length-1 ? 'Done' : 'Next') + '</button>' +
-        '<a href="' + esc(q.source) + '" target="_blank" rel="noopener noreferrer">Source paper ↗</a>' +
+        (q.source?'<a href="' + esc(q.source) + '" target="_blank" rel="noopener noreferrer">Source paper ↗</a>':'') +
         (q.keySource ? '<a href="' + esc(q.keySource) + '" target="_blank" rel="noopener noreferrer">Answer key ↗</a>' : '') + '</div></div>';
+      function showScore(){
+        dialog.querySelector('.library-note').textContent='Q'+q.number+' · '+q.subject+' · '+[...responses.values()].filter(r=>r.right).length+' correct of '+responses.size+' attempted';
+      }
+      showScore();
       if(!keyed)addWorkedSolution(el('visualFeedback'),q);
       dialog.querySelector('[data-close]').onclick = () => dialog.close();
       dialog.querySelector('[data-prev]').onclick = () => { if (index > 0) { index--; draw(); } };
@@ -527,7 +581,8 @@
           const chosen = [...selected].sort().join(',');
           right = q.answer.split('|').some(key => chosen === key.split(',').sort().join(','));
         }
-        responses.set(index,{selected:[...selected],number:el('visualNumber')?.value});
+        responses.set(index,{right,selected:[...selected],number:el('visualNumber')?.value});
+        showScore();
         checked = true;
         if (el('visualNumber')) el('visualNumber').disabled = true;
         feedback.className = 'visual-feedback ' + (right ? 'correct' : 'wrong');
