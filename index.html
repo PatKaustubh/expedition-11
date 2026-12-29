@@ -9823,7 +9823,10 @@ function goToSubjects(navOpts) {
       <span class="hub-progress"><span class="hub-progress-label"><span>Levels completed</span><strong>${pct}%</strong></span>
       <span class="hub-track" style="display:block"><span class="hub-fill" style="display:block;width:${pct}%"></span></span></span>
       <span class="hub-action">View chapters <span aria-hidden="true">→</span></span>`;
-    card.onclick = () => { setBodyThemeClass(sub.theme); state.curSubj = sub; loadChapters(); };
+    card.onclick = () => {
+      if (window.openJeeLibrary) return window.openJeeLibrary('chapters', sub.id);
+      setBodyThemeClass(sub.theme); state.curSubj = sub; loadChapters();
+    };
     grid.appendChild(card);
   });
   updateStats(); renderLeaderboard(); renderDailyPanel(); renderActivityPanel(); renderExamCountdownChip(); renderWeeklyGoalPanel(); renderPyqSubjectGrid(); renderResumePanel(); renderQuickNotesPreview(); renderWeakChapterPanel(); toggleAdvancedPanels(); renderStreakRiskBanner(); renderBackupReminderBanner(); renderFreshSessionBanner(); renderChallengeBanner(); renderReferralWelcomeToast(); maybeShowProtectProgressModal(); showScreen('screen-subjects', navOpts);

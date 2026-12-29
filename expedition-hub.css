@@ -283,3 +283,12 @@ body.has-sidebar #pyqViewerModal.jee-practice-session .widget-hdr h3 {
   color: #304bb0 !important; background: #fff; border-color: #cbd5e3;
 }
 #pyqViewerModal.jee-practice-session #pyqQuizPalette { color: #52627a; }
+
+.advanced-source h3 { margin: 6px 0; color: #19243b; font: 700 1.4rem/1.3 system-ui,sans-serif; }
+.advanced-source > p { color: #52627a; line-height: 1.5; }
+.advanced-images { margin: 12px auto; max-width: 650px; background: #fff; }
+.advanced-images img { display: block; width: 100%; height: auto; }
+.advanced-answer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
+.advanced-answer button[aria-pressed="true"] { background: #e9edff; border-color: #586fd0; }
+.advanced-answer input { border: 1px solid #cbd5e3; border-radius: 9px; padding: 9px 12px; color: #19243b; background: #fff; }
+#advancedFeedback { color: #304bb0; font-weight: 600; margin: 10px 0; }
