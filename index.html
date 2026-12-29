@@ -6,7 +6,7 @@
 <title>Expedition 11 — Class 11 Math, Physics & Chemistry</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%230b1320%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2222%22 fill=%22none%22 stroke=%22%23c99c51%22 stroke-width=%222%22/%3E%3Ctext x=%2232%22 y=%2240%22 font-family=%22Georgia,serif%22 font-size=%2220%22 font-weight=%22700%22 text-anchor=%22middle%22 fill=%22%23e8c382%22%3E11%3C/text%3E%3C/svg%3E">
 
-<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script id="MathJax-script" defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -8460,6 +8460,7 @@ function startPyqQuiz(title, questions) {
   const canResume = saved && saved.questions && saved.questions.length === questions.length
     && Object.keys(saved.answers || {}).length < saved.questions.length;
 
+  if (canResume && !window.confirm('Continue where you left off?\n'+title+' - Question '+((saved.idx||0)+1)+' of '+questions.length+'\nCancel to leave this attempt saved.')) return;
   if (canResume) {
     pyqQuiz = { title, slug, questions: saved.questions, idx: saved.idx || 0, correct: saved.correct || 0, answered: false, answers: saved.answers || {} };
   } else {

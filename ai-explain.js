@@ -54,7 +54,7 @@ export async function onRequestPost(context) {
       let raw = '';
       for (let i=0;i<bytes.length;i+=8192) raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
       const key = typeof body.key==='string' && /^(?:[ABCD]|-?\d{1,6}(?:\.\d+)?)$/.test(body.key) ? body.key : '';
-      const prompt = 'Solve this JEE question from the image. State the given facts, principle, numbered calculation steps and final answer. Use units, explain the key step and check your result. If symbols are unclear, say what is unreadable. Do not guess. ' +
+      const prompt = 'Solve this JEE question from the image. Write a concise explanation for a JEE student. Use standalone headings ### Given, ### Method, ### Calculation and ### Final answer. Separate each numbered step with a newline. Write short sentences and put each equation on its own line between double dollar signs. Use single dollar signs for inline TeX. Include units, explain why the method applies and check the result silently. Omit introductory filler and option recaps. If symbols are unclear, say what is unreadable. Do not guess. ' +
         (key ? 'The archive answer is '+key+'. Report any discrepancy instead of forcing agreement.' : 'No official key available.');
       const result = await env.AI.run('@cf/google/gemma-4-26b-a4b-it',{
         messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+btoa(raw)}}]}],

@@ -454,3 +454,30 @@ body:has(:is(#visualPracticeDialog,#advancedPracticeDialog,.paper-session)[open]
 .paper-steps {white-space:pre-wrap;line-height:1.7;font-weight:400;overflow-wrap:anywhere}
 #visualFeedback button {margin-top:12px}
 @media(max-width:600px){#visualPracticeDialog .advanced-images img{min-width:540px;max-width:none}}
+.pyq-return,.pyq-tools,.pyq-legend{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.pyq-return{margin:16px 0;padding:18px;border:1px solid #7994da;border-radius:16px;background:rgba(94,128,234,.09)}
+.pyq-return>div{flex:1 1 250px;line-height:1.55}
+.pyq-tools{margin:0 0 16px}
+.pyq-tools small{margin-left:auto;opacity:.82}
+.pyq-tools [data-mark][aria-pressed=true]{background:#ffe8ab!important;color:#654100!important}
+.pyq-nav{margin-bottom:18px;padding:12px;border:1px solid #879aca77;border-radius:14px}
+.pyq-nav[hidden]{display:none}
+.pyq-nav [data-palette]{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:7px;max-height:32vh;overflow:auto;padding:5px}
+.pyq-nav button,.pyq-legend span{border:0;border-radius:8px;font:600 13px/1.3 system-ui;padding:5px 7px}
+.pyq-nav button{min-height:40px;cursor:pointer;padding:3px}
+.pyq-nav .correct{background:#cef5e3!important;color:#08563c!important}
+.pyq-nav .incorrect{background:#ffe1e4!important;color:#912738!important}
+.pyq-nav .draft{background:#dbe8ff!important;color:#193e91!important}
+.pyq-nav .skipped{background:#ffe7bf!important;color:#733b00!important}
+.pyq-nav .unseen{background:#eef1f6!important;color:#435167!important}
+.pyq-nav button:is([aria-current],:focus-visible){outline:3px solid #527aff;outline-offset:1px}
+.pyq-legend{margin-bottom:10px;gap:6px}
+#visualFeedback .paper-steps{white-space:normal;background:white;color:#192e4b;text-align:left;line-height:1.65;border-radius:12px;margin-top:12px;padding:clamp(12px,3vw,26px);font-size:16px}
+.paper-steps small{color:#52647e;font-size:13px}
+.paper-steps h4{margin:18px 0 6px;font-size:18px;color:#173d84}
+.paper-steps p,.paper-steps ul{margin:8px 0}
+.paper-steps ul{padding-left:22px}
+.paper-steps .solution-equation{background:#f3f7ff;border-radius:10px;overflow-x:auto;padding:6px 12px;margin:10px 0}
+.paper-steps .solution-result{border-top:1px solid #cbdded;padding-top:14px;color:#006548}
+.paper-steps mjx-container[display=true]{margin:.6em 0!important}
+@media(max-width:560px){.pyq-tools small{width:100%}.pyq-tools button{flex:1}.pyq-tools{gap:6px}}

@@ -178,6 +178,7 @@
     librarySubject = subjects.some(s => s.id === subject) ? subject : 'math';
     query = ''; selectedYear = ''; archiveFilter = 'all'; requestId++;
     renderLibrary();
+    showLastPaper();
     if (!el('jeeLibraryDialog').open) el('jeeLibraryDialog').showModal();
   }
   window.openJeeLibrary = openJeeLibrary;
@@ -402,13 +403,24 @@
       button.className='hub-outline';button.textContent='Explain step by step with AI';
       output.className='paper-steps';output.setAttribute('role','status');
       container.append(document.createElement('br'),button,output);
+      const cacheKey=paperOwner()+'solutions';
+      const id=q.images[0]+'|'+q.answer;
+      const cached=readAttempt(cacheKey)?.[id];
+      if(typeof cached==='string'){
+        button.textContent='View saved AI solution';
+        button.onclick=()=>{renderPaperSolution(output,cached);button.remove();};
+        return;
+      }
       button.onclick=async()=>{
         button.disabled=true;output.textContent='Reading the question…';
         try{
           const res=await fetch('/api/ai-explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'paper',image:q.images[0],key:q.answer})});
           const data=await res.json();if(!res.ok||!data.answer)throw Error();
-          output.textContent='AI-generated solution · Check the reasoning against the source.\n\n'+data.answer;
-          button.remove();if(typeof typesetMath==='function')typesetMath(output);
+          try{
+            const recent=Object.entries(readAttempt(cacheKey)||{}).slice(-23);
+            localStorage.setItem(cacheKey,JSON.stringify({...Object.fromEntries(recent),[id]:data.answer}));
+          }catch{}
+          if(output.isConnected){renderPaperSolution(output,data.answer);button.remove();}
         }catch{output.textContent='Could not generate a solution. Retry or review the source paper.';button.disabled=false;}
       };return;
     }
@@ -545,15 +557,118 @@
         ? value >= bounds[0] && value <= bounds[1] : Math.abs(value - bounds[0]) < 1e-9);
     });
   }
-  function runVisualPractice(questions, title) {
+  function renderPaperSolution(output,raw){
+    output.replaceChildren();
+    const add=(parent,tag,text)=>{
+      const node=document.createElement(tag);parent.append(node);
+      if(text)node.textContent=text;
+      return node;
+    };
+    add(output,'small','AI-generated solution · Check against the source');
+    const inline=(parent,text)=>{
+      for(const part of text.split(/(\*\*[^*]+\*\*|\$[^$]+\$|\*[^*]+\*)/g)){
+        if(part.startsWith('**'))add(parent,'strong',part.slice(2,-2));
+        else if(part.startsWith('*')&&part.endsWith('*'))add(parent,'em',part.slice(1,-1));
+        else parent.append(document.createTextNode(part));
+      }
+    };
+    let list;
+    const source=String(raw).replace(/\r/g,'').replace(/^Based on the image[^\n]*?(?:problem\.|:\s*\n)/i,'')
+      .replace(/\s+#{2,4}\s+/g,'\n### ').replace(/\s+\*\s+(?=\*\*)/g,'\n* ')
+      .replace(/(### \*\*[^*]+\*\*)[ \t]+/g,'$1\n')
+      .replace(/\s+(?=\*\*Step \d+)/gi,'\n');
+    for(const block of source.split(/(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\])/g)){
+      if(block.startsWith('$$')||block.startsWith('\\[')){
+        add(output,'div',block).className='solution-equation';list=null;continue;
+      }
+      for(let line of block.split('\n').map(x=>x.trim()).filter(Boolean)){
+        if(/^[-*•]\s/.test(line)){
+          list ||= add(output,'ul');inline(add(list,'li'),line.slice(2));continue;
+        }
+        list=null;
+        if(/^#{1,6}\s/.test(line)||/^\*\*[^*]+\*\*$/.test(line)){
+          const heading=add(output,'h4');
+          inline(heading,line.replace(/^#+\s*/,''));
+          if(/final answer/i.test(line))heading.className='solution-result';
+        }else if(!/^---+$/.test(line))inline(add(output,'p'),line);
+      }
+    }
+    const math=()=>{if(output.isConnected&&typeof typesetMath==='function')typesetMath(output);};
+    if(window.MathJax?.typesetPromise||window.MathJax?.startup?.promise)math();
+    else el('MathJax-script')?.addEventListener('load',math,{once:true});
+  }
+  function paperOwner(){
+    return 'pyq:v2:'+encodeURIComponent(window.firebase?.auth?.()?.currentUser?.uid||state.explorerName||'guest')+':';
+  }
+  function paperKey(questions,title){
+    const signature=JSON.stringify([title,questions.map(q=>[q.id,q.subject,q.paper,q.number,q.answer,q.images[0]])]);
+    let hash=2166136261;
+    for(let i=0;i<signature.length;i++)hash=Math.imul(hash^signature.charCodeAt(i),16777619);
+    return paperOwner()+(hash>>>0);
+  }
+  function readAttempt(key){
+    try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
+  }
+  function showLastPaper(){
+    el('lastPyq')?.remove();
+    const last=readAttempt(paperOwner()+'latest');
+    if(!last||!Array.isArray(last.questions)||!last.questions.length||paperKey(last.questions,last.title)!==last.key)return;
+    const progress=readAttempt(last.key);
+    if(!progress||!last.questions[progress.index])return;
+    const card=document.createElement('div');card.id='lastPyq';card.className='pyq-return';
+    card.innerHTML='<div><strong>Continue where you left off</strong><br>'+esc(last.title)+' · '+esc(last.questions[progress.index].subject)+' · Question '+(progress.index+1)+' of '+last.questions.length+'</div><button class="hub-primary">Continue</button>';
+    card.querySelector('button').onclick=()=>{el('jeeLibraryDialog').close();runVisualPractice(last.questions,last.title,true);};
+    el('librarySubjects').before(card);
+  }
+  function runVisualPractice(questions, title, resume=false) {
+
     let dialog = el('visualPracticeDialog');
     if (!dialog) {
       dialog = document.createElement('dialog'); dialog.id = 'visualPracticeDialog'; dialog.className = 'jee-library';
       document.body.append(dialog);
     }
-    const responses=new Map();
-    let index = 0, selected = new Set(), checked = false;
+    const key=paperKey(questions,title),latest=paperOwner()+'latest';
+    const prior=readAttempt(key);
+    if(prior&&!resume){
+      dialog.innerHTML='<div class="library-shell"><div class="pyq-return"><div><h2>Continue where you left off?</h2>'+esc(title)+' · Question '+(prior.index+1)+' of '+questions.length+' · '+prior.responses.length+' checked</div><button class="hub-primary" data-resume>Continue</button><button class="hub-outline" data-reset>Start over</button><button class="hub-outline" data-close>Close</button></div></div>';
+      dialog.querySelector('[data-resume]').onclick=()=>runVisualPractice(questions,title,true);
+      dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+      dialog.querySelector('[data-reset]').onclick=()=>{
+        if(!confirm('Clear your answers and review marks for this paper?'))return;
+        localStorage.removeItem(key);runVisualPractice(questions,title,true);
+      };
+      if(!dialog.open)dialog.showModal();return;
+    }
+    const responses=new Map(prior?.responses),drafts=new Map(prior?.drafts);
+    const marks=new Set(prior?.marks),visited=new Set(prior?.visited);
+    let index=prior?.index||0,selected=new Set(),checked=false,expanded=false,stored=false;
+    function save(){
+      try{
+        localStorage.setItem(key,JSON.stringify({index,responses:[...responses],drafts:[...drafts],marks:[...marks],visited:[...visited]}));
+        if(!stored){
+          localStorage.setItem(latest,JSON.stringify({key,title,questions}));stored=true;
+        }
+      }catch{dialog.querySelector('[data-save]').textContent='Browser storage unavailable. Progress may not be saved.';}
+    }
+    function palette(){
+      const panel=dialog.querySelector('[data-palette]');
+      panel.innerHTML=questions.map((q,i)=>{
+        const status=responses.has(i)?(responses.get(i).right?'correct':'incorrect'):drafts.has(i)?'draft':visited.has(i)?'skipped':'unseen';
+        return '<button type="button" class="'+status+'" data-go="'+i+'" aria-label="'+esc(q.subject)+' question '+(i+1)+', '+status+(marks.has(i)?', marked for review':'')+'" '+(i===index?'aria-current="step"':'')+'>'+(i+1)+(marks.has(i)?' ★':'')+'</button>';
+      }).join('');
+      dialog.querySelector('[data-mark]').setAttribute('aria-pressed',String(marks.has(index)));
+      dialog.querySelector('[data-mark]').textContent=marks.has(index)?'★ Marked for review':'☆ Mark for review';
+      save();
+    }
+    function draft(){
+      const number=el('visualNumber')?.value;
+      if(number||selected.size)drafts.set(index,{number,selected:[...selected]});
+      else drafts.delete(index);
+      palette();
+    }
     function draw() {
+      if(window.MathJax?.typesetClear)window.MathJax.typesetClear([dialog]);
+      visited.add(index);
       selected = new Set(); checked = false;
       const saved=responses.get(index);
       const q = questions[index], keyed = Boolean(q.answer) && q.type !== 'unknown';
@@ -561,6 +676,8 @@
         (q.paper ? ' · Paper ' + q.paper : '') + '</div><h2>Question ' + (index+1) + ' / ' + questions.length +
         '</h2></div><button type="button" class="hub-outline" data-close>Close ×</button></header>' +
         '<p class="library-note">Q' + q.number + ' · ' + esc(q.subject) + '</p>' +
+        '<div class="pyq-tools"><button class="hub-outline" data-toggle aria-expanded="'+expanded+'">Question palette · '+questions.length+'</button><button class="hub-outline" data-mark></button><small data-save>Saved on this device</small></div>'+
+        '<section class="pyq-nav" '+(expanded?'':'hidden')+'><div class="pyq-legend"><span class="correct">Correct</span><span class="incorrect">Incorrect</span><span class="draft">Draft</span><span class="skipped">Skipped</span><span class="unseen">Unseen</span><span>★ Review</span></div><div data-palette></div></section>'+
         '<div class="advanced-images">' + (q.regions?[]:q.images).map((src,i) => '<img src="' + esc(src) + '" alt="Question ' + q.number +
           ', segment ' + (i+1) + '">').join('') + '</div>' +
         (keyed ? '<div class="advanced-answer">' + (q.type === 'numeric'
@@ -577,17 +694,39 @@
         dialog.querySelector('.library-note').textContent='Q'+q.number+' · '+q.subject+' · '+[...responses.values()].filter(r=>r.right).length+' correct of '+responses.size+' attempted';
       }
       showScore();
+      dialog.querySelector('[data-toggle]').onclick=e=>{
+        expanded=!expanded;dialog.querySelector('.pyq-nav').hidden=!expanded;
+        e.currentTarget.setAttribute('aria-expanded',String(expanded));
+      };
+      dialog.querySelector('[data-mark]').onclick=()=>{
+        if(marks.has(index))marks.delete(index);else marks.add(index);
+        palette();
+      };
+      dialog.querySelector('[data-palette]').onclick=e=>{
+        const button=e.target.closest('[data-go]');if(!button)return;
+        index=Number(button.dataset.go);expanded=false;draw();
+      };
+      if(el('visualNumber'))el('visualNumber').oninput=draft;
+      palette();
       if(q.regions)showRegions(dialog.querySelector('.advanced-images'),q.regions,'Question '+q.number);
       if(!keyed)addWorkedSolution(el('visualFeedback'),q);
       dialog.querySelector('[data-close]').onclick = () => dialog.close();
       dialog.querySelector('[data-prev]').onclick = () => { if (index > 0) { index--; draw(); } };
-      dialog.querySelector('[data-next]').onclick = () => { if (index+1 < questions.length) { index++; draw(); } else dialog.close(); };
+      dialog.querySelector('[data-next]').onclick = () => { if (index+1 < questions.length) { index++; draw(); } else {
+        const left=questions.filter((q,i)=>q.answer&&q.type!=='unknown'&&!responses.has(i)).length;
+        if(left||marks.size){
+          if(!confirm(left+' unchecked · '+marks.size+' marked for review. Finish and clear this attempt? Cancel to keep working.'))return;
+        }
+        try{localStorage.removeItem(key);if(readAttempt(latest)?.key===key)localStorage.removeItem(latest);}catch{}
+        dialog.close();
+      } };
       dialog.querySelectorAll('[data-answer]').forEach(b => b.onclick = () => {
         if (checked) return;
         const a = b.dataset.answer;
         if (q.type !== 'multiple') selected.clear();
         if (q.type === 'multiple' && selected.has(a)) selected.delete(a); else selected.add(a);
         dialog.querySelectorAll('[data-answer]').forEach(x => x.setAttribute('aria-pressed', String(selected.has(x.dataset.answer))));
+        draft();
       });
       const check = dialog.querySelector('[data-check]');
       if (check) check.onclick = () => {
@@ -604,8 +743,8 @@
           right = q.answer.split('|').some(key => chosen === key.split(',').sort().join(','));
         }
         responses.set(index,{right,selected:[...selected],number:el('visualNumber')?.value});
-        showScore();
-        checked = true;
+        drafts.delete(index);palette();showScore();
+        checked = true;check.disabled=true;
         if (el('visualNumber')) el('visualNumber').disabled = true;
         feedback.className = 'visual-feedback ' + (right ? 'correct' : 'wrong');
         feedback.textContent = (right ? 'Correct. ' : 'Incorrect. ') + 'Answer · ' + q.answer.replaceAll('|',' or ');
@@ -614,11 +753,12 @@
         }
         addWorkedSolution(feedback,q);
       };
-      if(saved && check){
-        selected=new Set(saved.selected);
-        if(el('visualNumber'))el('visualNumber').value=saved.number;
+      const answer=saved||drafts.get(index);
+      if(answer && check){
+        selected=new Set(answer.selected);
+        if(el('visualNumber'))el('visualNumber').value=answer.number||'';
         dialog.querySelectorAll('[data-answer]').forEach(btn=>btn.setAttribute('aria-pressed',String(selected.has(btn.dataset.answer))));
-        check.click();
+        if(saved)check.click();
       }
       dialog.scrollTop = 0;
     }
