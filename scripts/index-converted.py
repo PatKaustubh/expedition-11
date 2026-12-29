@@ -27,7 +27,7 @@ for p in sorted(A.glob('c202*.json')):
  p.write_text(json.dumps(doc,separators=(',',':')))
 (A/'convertedIndex.json').write_text(json.dumps(idx,separators=(',',':')))
 print(tot,sum(tot.values()),len(idx),len(paths))
-print('complete',sum(sum(d['subjects'].values())==(75 if d['key'].startswith('c2025') else 90) for d in idx.values()))
+print('complete',sum(sum(d['subjects'].values())==(75 if d['key'].startswith(('c2025','c2026')) else 90) for d in idx.values()))
 import os;unused=open(Path(os.environ['TEMP'])/'unused-webps','w')
 for p in Path('pyq-images/converted').rglob('*.webp'):
  if '/'+p.as_posix() not in paths:print(p,file=unused)

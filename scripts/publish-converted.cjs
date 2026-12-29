@@ -9,7 +9,14 @@ for(const name of fs.readdirSync("pyq-archive").filter(n=>/^(convertedIndex|c202
 }
 const refs=[...docs.keys()].map(k=>col.doc(k));
 if(process.argv.includes('--apply'))await db.runTransaction(async tx=>{
- for(const s of await tx.getAll(...refs))if(s.exists)assert.deepEqual(s.data(),docs.get(s.id));else tx.create(s.ref,docs.get(s.id));
+ for(const s of await tx.getAll(...refs)){
+  const next=docs.get(s.id);
+  if(!s.exists)tx.create(s.ref,next);
+  else if(s.id==='convertedIndex'){
+   for(const [title,row] of Object.entries(s.data()))assert.deepEqual(next[title],row);
+   tx.set(s.ref,next);
+  }else assert.deepEqual(s.data(),next);
+ }
 });
 for(const s of await db.getAll(...refs))assert.deepEqual(s.data(),docs.get(s.id));
 console.log('Verified',docs.size,'documents');
