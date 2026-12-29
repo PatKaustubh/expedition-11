@@ -157,10 +157,11 @@
       pending:new Map(local(outbox,[])),busy:new Set(),conflicts:new Set(),
       col:firebase.firestore().collection('students').doc(uid).collection('progress')};
     paint(s);
-    const localPaper=[uid,guestUid,state.explorerName].filter(Boolean).map(owner=>{
+    const localPaper=[uid,guestUid].filter(Boolean).map(owner=>{
       const last=local(prefix(owner)+'latest');
       return last&&{title:last.title,questions:last.questions,progress:local(last.key),id:'pyq_'+last.key.split(':').pop()};
     }).find(x=>x?.progress);
+    guestUid=null;
     let resolve;
     s.started=new Promise(r=>resolve=r);
     stop=s.col.onSnapshot({includeMetadataChanges:true},snapshot=>{

@@ -1,7 +1,7 @@
 {
-  "name": "Expedition 11 — Class 11 Math, Physics & Chemistry",
+  "name": "Expedition 11",
   "short_name": "Expedition 11",
-  "description": "Level up through Class 11 Math, Physics and Chemistry with XP, streaks, and daily challenges.",
+  "description": "Level up through Class 11 and 12 Math, Physics and Chemistry with XP, streaks, and daily challenges.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

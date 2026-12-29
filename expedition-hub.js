@@ -58,7 +58,7 @@
     while (home.firstChild) legacy.append(home.firstChild);
     const hub = document.createElement('section');
     hub.id = 'jeeHub';
-    hub.innerHTML = '<header class="hub-heading"><div><div class="hub-kicker">EXPEDITION / STUDENT WORKSPACE</div><h2>JEE practice hub</h2><p id="hubGreeting">Your study workspace</p></div>' +
+    hub.innerHTML = '<header class="hub-heading"><div><div class="hub-kicker">EXPEDITION 11 / STUDENT WORKSPACE</div><h2>JEE practice hub</h2><p id="hubGreeting">Your study workspace</p></div>' +
       '<div class="hub-header-actions"><div class="hub-segment" aria-label="Class"><button type="button" data-class="11">Class 11</button><button type="button" data-class="12">Class 12</button></div>' +
       '<button type="button" id="homeAudioToggle" class="hub-audio" aria-pressed="true">' + icon('sound') + '<span class="audio-label">Audio off</span></button></div></header>' +
       '<section class="study-strip"><div><strong data-account-title>Save your progress</strong><small data-cloud-status>Resume your PYQs on any device</small></div><button type="button" class="study-google" data-google-progress onclick="studySync.signin(this)">Continue with Google</button><button type="button" class="study-signout" data-study-signout hidden onclick="event.stopPropagation();studySync.signout(this)">Sign out</button></section>' +
@@ -552,11 +552,19 @@
     el('jeeLibraryDialog').close();
     runVisualPractice(qs, advanced ? 'JEE Advanced ' + advancedYear : qs[0].paperTitle);
   }
+  function decimal(raw) {
+    const text = String(raw).trim().replace(/−/g, '-');
+    return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text) ? Number(text) : NaN;
+  }
+  function optionsMatch(selected, answer) {
+    const canonical = options => [...options].map(a=>a.trim()).sort().join(',');
+    return String(answer).split('|').some(key=>canonical(selected)===canonical(key.split(',')));
+  }
   function numericMatches(value, key) {
     const clean = String(key).replace(/[\[\]]/g, '').replace(/−/g, '-').trim();
-    return clean.split(/\s+OR\s+/i).some(part => {
-      const bounds = part.split(/\s+to\s+|:/i).map(Number);
-      return bounds.every(Number.isFinite) && (bounds.length === 2
+    return clean.split(/\s+OR\s+|\|/i).some(part => {
+      const bounds = part.split(/\s+to\s+|:/i).map(decimal);
+      return bounds.length <= 2 && bounds.every(Number.isFinite) && (bounds.length === 2
         ? value >= bounds[0] && value <= bounds[1] : Math.abs(value - bounds[0]) < 1e-9);
     });
   }
@@ -716,6 +724,16 @@
       };
       if(el('visualNumber'))el('visualNumber').oninput=draft;
       palette();
+      const images=dialog.querySelector('.advanced-images');
+      const zoom=document.createElement('button');
+      zoom.type='button';zoom.className='hub-outline image-zoom';zoom.textContent='Enlarge question';
+      zoom.setAttribute('aria-pressed','false');
+      zoom.onclick=()=>{
+        const large=images.classList.toggle('enlarged');
+        zoom.textContent=large?'Fit to screen':'Enlarge question';
+        zoom.setAttribute('aria-pressed',String(large));
+      };
+      images.before(zoom);
       if(q.regions)showRegions(dialog.querySelector('.advanced-images'),q.regions,'Question '+q.number);
       if(!keyed)addWorkedSolution(el('visualFeedback'),q);
       dialog.querySelector('[data-close]').onclick = () => dialog.close();
@@ -744,13 +762,12 @@
         if (checked) return;
         let right;
         if (q.type === 'numeric') {
-          const raw = el('visualNumber').value.trim(), value = Number(raw);
+          const raw = el('visualNumber').value.trim(), value = decimal(raw);
           if (!raw || !Number.isFinite(value)) { feedback.textContent = 'Enter a numerical value.'; return; }
           right = numericMatches(value, q.answer);
         } else {
           if (!selected.size) { feedback.textContent = 'Choose an option first.'; return; }
-          const chosen = [...selected].sort().join(',');
-          right = q.answer.split('|').some(key => chosen === key.split(',').sort().join(','));
+          right = optionsMatch(selected, q.answer);
         }
         responses.set(index,{right,selected:[...selected],number:el('visualNumber')?.value});
         drafts.delete(index);palette();showScore();
@@ -816,18 +833,20 @@
         const feedback = el('advancedFeedback');
         let right;
         if (q.type === 'numeric') {
-          const raw = el('advancedNumber').value.trim(), value = Number(raw);
+          const raw = el('advancedNumber').value.trim(), value = decimal(raw);
           if (!raw || !Number.isFinite(value)) { feedback.textContent = 'Enter a numerical value.'; return; }
-          const bounds = q.answer.split(':').map(Number);
-          right = bounds.length === 2 ? value >= bounds[0] && value <= bounds[1] : Math.abs(value - bounds[0]) < 1e-9;
+          right = numericMatches(value, q.answer);
         } else {
           if (!selected.size) { feedback.textContent = 'Choose an option first.'; return; }
-          right = [...selected].sort().join(',') === q.answer.split(',').sort().join(',');
+          right = optionsMatch(selected, q.answer);
         }
         submitted = true; if (right) correct++;
+        dialog.querySelectorAll('#advancedAnswer input, #advancedAnswer button').forEach(control=>control.disabled=true);
         seen[q.id] = (seen[q.id] || 0) + 1;
         try { localStorage.setItem('advanced2025Seen', JSON.stringify(seen)); } catch (_) {}
         feedback.textContent = (right ? 'Correct. ' : 'Incorrect. ') + 'Final key: ' + q.answer.replace(':', ' to ');
+        if(q.exp){const note=document.createElement('p');note.textContent=q.exp;feedback.append(note);}
+        addWorkedSolution(feedback,q);
         dialog.querySelector('[data-check]').textContent = index === questions.length-1 ? 'Finish' : 'Next question';
       };
       dialog.scrollTop = 0;

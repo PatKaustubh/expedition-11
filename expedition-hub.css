@@ -453,7 +453,8 @@ body:has(:is(#visualPracticeDialog,#advancedPracticeDialog,.paper-session)[open]
 .paper-reader iframe {height:70dvh!important}
 .paper-steps {white-space:pre-wrap;line-height:1.7;font-weight:400;overflow-wrap:anywhere}
 #visualFeedback button {margin-top:12px}
-@media(max-width:600px){#visualPracticeDialog .advanced-images img{min-width:540px;max-width:none}}
+#visualPracticeDialog .advanced-images.enlarged :is(img,canvas){min-width: max(720px, 145%);max-width:none}
+#visualPracticeDialog .image-zoom{margin-top:8px}
 .pyq-return,.pyq-tools,.pyq-legend{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .pyq-return{margin:16px 0;padding:18px;border:1px solid #7994da;border-radius:16px;background:rgba(94,128,234,.09)}
 .pyq-return>div{flex:1 1 250px;line-height:1.55}

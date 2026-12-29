@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Expedition 11 — Class 11 Math, Physics & Chemistry</title>
+<title>Expedition 11</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%230b1320%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2222%22 fill=%22none%22 stroke=%22%23c99c51%22 stroke-width=%222%22/%3E%3Ctext x=%2232%22 y=%2240%22 font-family=%22Georgia,serif%22 font-size=%2220%22 font-weight=%22700%22 text-anchor=%22middle%22 fill=%22%23e8c382%22%3E11%3C/text%3E%3C/svg%3E">
 
 <script id="MathJax-script" defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
@@ -2816,7 +2816,7 @@ function sbNav(which) {
           <div class="panel-hint">Share your invite link</div>
         </div>
 
-        <div class="side-panel notif-panel" id="notifPanel" onclick="handleNotifPanelClick()">
+        <div class="side-panel notif-panel" id="notifPanel" onclick="if(window.handleNotifPanelClick) handleNotifPanelClick(); else alert(&quot;Notifications are unavailable. Check your connection and reload.&quot;)">
           <div class="widget-hdr"><span class="panel-icon" style="background:rgba(79,209,197,0.18); color:#9df1e6;">🔔</span><h3 id="notifPanelTitle">Notifications</h3></div>
           <div id="notifPanelStatus" class="panel-body-text">Get reminders before your streak breaks</div>
         </div>
@@ -3788,9 +3788,8 @@ function getPlayerUid() {
 //     student made an account on their phone, now opening a laptop that has
 //     its own fresh anonymous session): linking will fail with
 //     auth/email-already-in-use. In that case we sign into the real account
-//     instead, then reconcile local progress against whatever's saved on
-//     the real account using the same higher-XP-wins logic already built
-//     into DB_Engine._findDuplicateByUsername.
+//     instead, then sync using the authenticated UID.
+
 // ---------------------------------------------------------------------
 
 async function linkAccountWithEmail(email, password) {
@@ -3993,28 +3992,6 @@ function updateSyncBanner(status) {
 }
 
 window.DB_Engine = {
-  // Looks for an existing leaderboard entry with the same username but a
-  // DIFFERENT uid. This is the signature of a lost/reset Firebase Auth
-  // session (see comment in syncPlayerScore below). Returns the matching
-  // record (with its uid) or null.
-  async _findDuplicateByUsername(name, currentUid) {
-    if (!dbReady || !name) return null;
-    try {
-      const snap = await db.ref('leaderboard').once('value');
-      const val = snap.val() || {};
-      let best = null;
-      Object.keys(val).forEach((uid) => {
-        const rec = val[uid];
-        if (!rec || rec.username !== name || uid === currentUid) return;
-        if (!best || (rec.xp || 0) > (best.xp || 0)) best = { uid, ...rec };
-      });
-      return best;
-    } catch (e) {
-      console.warn('[Explorer] Duplicate lookup failed (non-fatal):', e);
-      return null;
-    }
-  },
-
   async syncPlayerScore(name, xp) {
     localStorage.setItem('local_xp_record', xp); // always keep a local fallback copy
     // Once an educator has removed this candidate, stop writing to the shared
@@ -4025,34 +4002,7 @@ window.DB_Engine = {
     const uid = getPlayerUid();
     const key = safeKeyPart(uid);
 
-    // Self-healing reconciliation: if the Firebase Auth session was lost
-    // (private browsing ended, storage evicted, etc.), getPlayerUid() above
-    // may have just minted a brand-new uid. Without this check, that shows
-    // up as a second leaderboard row for the same student starting at 0 XP,
-    // while their real progress sits orphaned under the old uid. Instead,
-    // detect that case here and merge forward automatically.
-    if (dbReady) {
-      const dup = await this._findDuplicateByUsername(name, key);
-      if (dup && (dup.xp || 0) > xp) {
-        // The old record has more progress than what we're about to write —
-        // adopt it locally so the student's own screen also reflects it,
-        // rather than silently overwriting it with a lower/zero value.
-        xp = dup.xp;
-        if (typeof state !== 'undefined') {
-          state.xp = dup.xp;
-          if (dup.weeklyXp) state.weeklyXp = dup.weeklyXp;
-        }
-        localStorage.setItem('local_xp_record', xp);
-      }
-      if (dup) {
-        // Either way, the stale duplicate row is now redundant — remove it
-        // so it never reaches the educator panel as something to clean up
-        // manually.
-        try { await db.ref('leaderboard/' + safeKeyPart(dup.uid)).remove(); }
-        catch (e) { console.warn('[Explorer] Could not clean up stale duplicate uid', dup.uid, e); }
-      }
-    }
-
+    // Display names are shared. Only write the authenticated player’s own row.
     const payload = {
       uid, username: name, xp, badges: (typeof computeBadges === 'function' ? computeBadges() : []), timestamp: Date.now(),
       weeklyXp: state.weeklyXp || 0, weeklyXpWeekStart: state.weeklyXpWeekStart || getWeekKey()
@@ -5468,7 +5418,7 @@ function selectStandard(btn) {
   const std = btn.dataset.std;
   state.standard = std;
   const spanEl = document.getElementById('introStdSpan');
-  if (spanEl) spanEl.textContent = std;
+  if (spanEl) spanEl.textContent = '11';
   const subEl = document.getElementById('introSubtitleText');
   if (subEl) {
     if (std === '12') {
@@ -5500,10 +5450,10 @@ function updateClassSwitchUI() {
   // too so the UI reflects the new class immediately after switching,
   // without needing a full page reload.
   const sbLogo = document.querySelector('#sidebarNav .sb-logo');
-  if (sbLogo) sbLogo.textContent = std;
+  if (sbLogo) sbLogo.textContent = '11';
   const sbBrandSpan = document.querySelector('#sidebarNav .sb-brand span');
-  if (sbBrandSpan) sbBrandSpan.textContent = 'Expedition ' + std;
-  document.title = 'Expedition ' + std + ' — Class ' + std + ' Math, Physics & Chemistry';
+  if (sbBrandSpan) sbBrandSpan.textContent = 'Expedition 11';
+  document.title = 'Expedition 11';
 }
 window.updateClassSwitchUI = updateClassSwitchUI;
 
@@ -8937,10 +8887,10 @@ function startApp() {
   // Reflect standard in sidebar logo and page <title>
   const std = state.standard || '11';
   const sbLogo = document.querySelector('#sidebarNav .sb-logo');
-  if (sbLogo) sbLogo.textContent = std;
+  if (sbLogo) sbLogo.textContent = '11';
   const sbBrandSpan = document.querySelector('#sidebarNav .sb-brand span');
-  if (sbBrandSpan) sbBrandSpan.textContent = 'Expedition ' + std;
-  document.title = 'Expedition ' + std + ' — Class ' + std + ' Math, Physics & Chemistry';
+  if (sbBrandSpan) sbBrandSpan.textContent = 'Expedition 11';
+  document.title = 'Expedition 11';
   if (typeof updateClassSwitchUI === 'function') updateClassSwitchUI();
   const landing = location.hash.slice(1);
   goToSubjects({ skipHistory: true });
@@ -10239,7 +10189,7 @@ function renderBattleResults(room) {
 function renderHomeScreen(navOpts) {
   AudioSys.startPeacefulAmbient();
   const std = state.standard || '11';
-  document.getElementById('appTitleText').textContent = 'Expedition ' + std + ' Hub';
+  document.getElementById('appTitleText').textContent = 'Expedition 11 Hub';
   updateClassSwitchUI();
   setBodyThemeClass('');
   const nameEl = document.getElementById('homeWelcomeText');
