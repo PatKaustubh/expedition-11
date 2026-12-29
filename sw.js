@@ -30,7 +30,7 @@
    revalidation — bumping the version guarantees it instead of hoping.
    ============================================================================ */
 
-const CACHE_VERSION = 'v20-account-practice';
+const CACHE_VERSION = 'v21-review-app';
 const CACHE_NAME = `expedition11-shell-${CACHE_VERSION}`;
 
 // The bare minimum needed to open the app with no network at all.
@@ -62,7 +62,11 @@ self.addEventListener('install', (event) => {
             .then((res) => { if (res.ok) return cache.put(url, res); })
             .catch(() => {})
         )
-      );
+      ).then(async()=>{
+        for(const path of ['/index.html','/expedition-hub.js','/expedition-hub.css','/study-sync.js']){
+          if(!await cache.match(path))throw new Error('Incomplete shell '+path);
+        }
+      });
     })
   );
   // Don't wait for old tabs to close — the update banner below handles
@@ -106,7 +110,7 @@ self.addEventListener('fetch', (event) => {
         const res = await fetch(req, { cache: 'no-cache' });
         if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
           const cache = await caches.open(CACHE_NAME);
-          await cache.put('/index.html', res.clone());
+          await cache.put('/index.html', res.clone()).catch(()=>{});
         }
         return res;
       } catch (_) {
@@ -128,7 +132,7 @@ self.addEventListener('fetch', (event) => {
     const cache = await caches.open(CACHE_NAME);
     try {
       const res = await fetch(req, { cache: 'no-cache' });
-      if (res.ok) await cache.put(req, res.clone());
+      if (res.ok) await cache.put(req, res.clone()).catch(()=>{});
       return res;
     } catch (_) {
       return (await cache.match(req)) || new Response('', { status: 503 });

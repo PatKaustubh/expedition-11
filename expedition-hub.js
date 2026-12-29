@@ -60,7 +60,7 @@
     hub.id = 'jeeHub';
     hub.innerHTML = '<header class="hub-heading"><div><div class="hub-kicker">EXPEDITION 11 / STUDENT WORKSPACE</div><h2>JEE practice hub</h2><p id="hubGreeting">Your study workspace</p></div>' +
       '<div class="hub-header-actions"><div class="hub-segment" aria-label="Class"><button type="button" data-class="11">Class 11</button><button type="button" data-class="12">Class 12</button></div>' +
-      '<button type="button" id="homeAudioToggle" class="hub-audio" aria-pressed="true">' + icon('sound') + '<span class="audio-label">Audio off</span></button></div></header>' +
+      '<button type="button" class="install-entry hub-outline" onclick="showAppInstall()">Install app</button><button type="button" id="homeAudioToggle" class="hub-audio" aria-pressed="true">' + icon('sound') + '<span class="audio-label">Audio off</span></button></div></header>' +
       '<section class="study-strip"><div><strong data-account-title>Save your progress</strong><small data-cloud-status>Resume your PYQs on any device</small></div><button type="button" class="study-google" data-google-progress onclick="studySync.signin(this)">Continue with Google</button><button type="button" class="study-signout" data-study-signout hidden onclick="event.stopPropagation();studySync.signout(this)">Sign out</button></section>' +
       '<div class="hub-feature-grid"><div class="hub-feature"><div id="hubTrack">' + trackButtons() + '</div>' +
       '<h3 id="hubFeatureTitle">Practice for JEE Main</h3><p id="hubFeatureDesc">Build accuracy with chapter practice and focused revision.</p>' +
@@ -653,12 +653,14 @@
       if(!dialog.open)dialog.showModal();return;
     }
     const responses=new Map(prior?.responses),drafts=new Map(prior?.drafts);
+    const corrected=new Set(prior?.corrected);
+    let retrying=prior?.retrying===true,retryDraft=prior?.retryDraft;
     const marks=new Set(prior?.marks),visited=new Set(prior?.visited);
     let index=prior?.index||0,selected=new Set(),checked=false,expanded=false,stored=false;
     function save(){
       if(window.studySync?.canSave(key)===false)return;
       try{
-        const progress={index,responses:[...responses],drafts:[...drafts],marks:[...marks],visited:[...visited]};
+        const progress={index,retrying,retryDraft,corrected:[...corrected],responses:[...responses],drafts:[...drafts],marks:[...marks],visited:[...visited]};
         localStorage.setItem(key,JSON.stringify(progress));
         window.studySync?.paper(key,title,questions,progress);
         if(!stored){
@@ -682,17 +684,55 @@
       else drafts.delete(index);
       palette();
     }
-    function draw() {
+    function review(){
+      const all=questions.map((q,i)=>i);
+      const missed=all.filter(i=>responses.has(i)&&!responses.get(i).right);
+      const retry=missed.filter(i=>!corrected.has(i));
+      const pending=all.filter(i=>questions[i].answer&&questions[i].type!=='unknown'&&!responses.has(i));
+      const correct=responses.size-missed.length;
+      const ungraded=questions.length-responses.size-pending.length;
+      dialog.innerHTML='<div class="library-shell paper-review"><header class="library-header"><div><div class="hub-kicker">'+esc(title)+'</div><h2>Paper review</h2></div><button class="hub-outline" data-close>Save &amp; close</button></header>'+
+        '<h3>'+correct+' of '+responses.size+' correct on first try</h3><p>'+pending.length+' unchecked · '+ungraded+' self-study · '+marks.size+' marked</p>'+
+        '<p>'+ (missed.length-retry.length)+' of '+missed.length+' mistakes corrected. Retries keep your original score.</p>'+
+        '<div class="review-actions"></div><small data-save></small></div>';
+      const panel=dialog.querySelector('.review-actions');
+      function action(label,handler,primary=false){
+        const btn=document.createElement('button');btn.className=primary?'hub-primary':'hub-outline';
+        btn.textContent=label;btn.onclick=handler;panel.append(btn);
+      }
+      function jump(i,again=false){index=i;expanded=false;draw(again);}
+      if(retry.length)action('Retry mistakes ('+retry.length+')',()=>{retryDraft=null;jump(retry[0],true);},true);
+      if(pending.length)action('Continue unchecked ('+pending.length+')',()=>jump(pending[0]),!retry.length);
+      action('Back to question '+(index+1),()=>draw());
+      for(const [label,ids] of [['First-try mistakes',missed],['Marked for review',[...marks]]]){
+        if(!ids.length)continue;
+        const heading=document.createElement('h3');heading.textContent=label;panel.append(heading);
+        for(const i of ids)action('Q'+(i+1)+' · '+questions[i].subject+(corrected.has(i)?' ✓ corrected':''),()=>jump(i));
+      }
+      dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+      const end=document.createElement('button');end.className='hub-outline';end.textContent='Finish and clear attempt';
+      end.onclick=()=>{
+        if(!confirm('Clear this paper’s answers, retries and review marks? Use Save & close to keep them.'))return;
+        if(window.studySync?.canSave(key)===false)return;
+        window.studySync?.paper(key,title,questions,null);
+        try{localStorage.removeItem(key);if(readAttempt(latest)?.key===key)localStorage.removeItem(latest);}catch{}
+        dialog.close();
+      };
+      panel.after(end);dialog.scrollTop=0;
+    }
+    function draw(retry=false) {
+      if(!retry)retryDraft=null;
+      retrying=retry;
       if(window.MathJax?.typesetClear)window.MathJax.typesetClear([dialog]);
       visited.add(index);
       selected = new Set(); checked = false;
-      const saved=responses.get(index);
+      const saved=!retry&&responses.get(index);
       const q = questions[index], keyed = Boolean(q.answer) && q.type !== 'unknown';
       dialog.innerHTML = '<div class="library-shell"><header class="library-header"><div><div class="hub-kicker">' + esc(title) +
         (q.paper ? ' · Paper ' + q.paper : '') + '</div><h2>Question ' + (index+1) + ' / ' + questions.length +
         '</h2></div><button type="button" class="hub-outline" data-close>Close ×</button></header>' +
         '<p class="library-note">Q' + q.number + ' · ' + esc(q.subject) + '</p>' +
-        '<div class="pyq-tools"><button class="hub-outline" data-toggle aria-expanded="'+expanded+'">Question palette · '+questions.length+'</button><button class="hub-outline" data-mark></button><small data-save>Saved on this device</small></div>'+
+        '<div class="pyq-tools"><button class="hub-outline" data-toggle aria-expanded="'+expanded+'">Question palette · '+questions.length+'</button><button class="hub-outline" data-mark></button><button class="hub-outline" data-review>Paper review</button><small data-save>Saved on this device</small></div>'+
         '<section class="pyq-nav" '+(expanded?'':'hidden')+'><div class="pyq-legend"><span class="correct">Correct</span><span class="incorrect">Incorrect</span><span class="draft">Draft</span><span class="skipped">Skipped</span><span class="unseen">Unseen</span><span>★ Review</span></div><div data-palette></div></section>'+
         '<div class="advanced-images">' + (q.regions?[]:q.images).map((src,i) => '<img src="' + esc(src) + '" alt="Question ' + q.number +
           ', segment ' + (i+1) + '">').join('') + '</div>' +
@@ -722,7 +762,11 @@
         const button=e.target.closest('[data-go]');if(!button)return;
         index=Number(button.dataset.go);expanded=false;draw();
       };
-      if(el('visualNumber'))el('visualNumber').oninput=draft;
+      function recordInput(){
+        if(!retry)return draft();
+        retryDraft={number:el('visualNumber')?.value,selected:[...selected]};save();
+      }
+      if(el('visualNumber'))el('visualNumber').oninput=recordInput;
       palette();
       const images=dialog.querySelector('.advanced-images');
       const zoom=document.createElement('button');
@@ -738,23 +782,22 @@
       if(!keyed)addWorkedSolution(el('visualFeedback'),q);
       dialog.querySelector('[data-close]').onclick = () => dialog.close();
       dialog.querySelector('[data-prev]').onclick = () => { if (index > 0) { index--; draw(); } };
-      dialog.querySelector('[data-next]').onclick = () => { if (index+1 < questions.length) { index++; draw(); } else {
-        const left=questions.filter((q,i)=>q.answer&&q.type!=='unknown'&&!responses.has(i)).length;
-        if(left||marks.size){
-          if(!confirm(left+' unchecked · '+marks.size+' marked for review. Finish and clear this attempt? Cancel to keep working.'))return;
-        }
-        if(window.studySync?.canSave(key)===false){dialog.close();return;}
-        window.studySync?.paper(key,title,questions,null);
-        try{localStorage.removeItem(key);if(readAttempt(latest)?.key===key)localStorage.removeItem(latest);}catch{}
-        dialog.close();
-      } };
+      dialog.querySelector('[data-review]').onclick=review;
+      const next=dialog.querySelector('[data-next]');
+      if(retry||index===questions.length-1){
+        next.textContent='Paper review';next.onclick=review;
+      }else next.onclick=()=>{index++;draw();};
+      if(retry){
+        dialog.querySelector('[data-prev]').hidden=true;
+        dialog.querySelector('.hub-kicker').textContent='Retry · Original score preserved';
+      }
       dialog.querySelectorAll('[data-answer]').forEach(b => b.onclick = () => {
         if (checked) return;
         const a = b.dataset.answer;
         if (q.type !== 'multiple') selected.clear();
         if (q.type === 'multiple' && selected.has(a)) selected.delete(a); else selected.add(a);
         dialog.querySelectorAll('[data-answer]').forEach(x => x.setAttribute('aria-pressed', String(selected.has(x.dataset.answer))));
-        draft();
+        recordInput();
       });
       const check = dialog.querySelector('[data-check]');
       if (check) check.onclick = () => {
@@ -769,8 +812,14 @@
           if (!selected.size) { feedback.textContent = 'Choose an option first.'; return; }
           right = optionsMatch(selected, q.answer);
         }
-        responses.set(index,{right,selected:[...selected],number:el('visualNumber')?.value});
+        if(retry){retrying=false;retryDraft=null;if(right)corrected.add(index);}
+        else responses.set(index,{right,selected:[...selected],number:el('visualNumber')?.value});
         drafts.delete(index);palette();showScore();
+        if(retry){
+          const pending=[...responses].find(([i,r])=>i!==index&&!r.right&&!corrected.has(i));
+          if(pending){next.textContent='Next mistake';next.onclick=()=>{index=pending[0];draw(true);};}
+        }
+        dialog.querySelectorAll('[data-answer]').forEach(btn=>btn.disabled=true);
         checked = true;check.disabled=true;
         if (el('visualNumber')) el('visualNumber').disabled = true;
         feedback.className = 'visual-feedback ' + (right ? 'correct' : 'wrong');
@@ -780,7 +829,7 @@
         }
         addWorkedSolution(feedback,q);
       };
-      const answer=saved||drafts.get(index);
+      const answer=retry?retryDraft:saved||drafts.get(index);
       if(answer && check){
         selected=new Set(answer.selected);
         if(el('visualNumber'))el('visualNumber').value=answer.number||'';
@@ -789,7 +838,7 @@
       }
       dialog.scrollTop = 0;
     }
-    draw(); if (!dialog.open) dialog.showModal();
+    draw(retrying); if (!dialog.open) dialog.showModal();
   }
   function runAdvancedPractice(questions, seen, challengeInfo = null) {
     let dialog = el('advancedPracticeDialog');

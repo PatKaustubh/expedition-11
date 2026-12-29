@@ -2081,11 +2081,11 @@ body.theme-light #screen-home .home-stats-row .stat .lbl { color: #52627a; }
   <button class="in-close" id="installNudgeClose" aria-label="Dismiss">✕</button>
   <div class="in-icon">🧭</div>
   <div class="in-body">
-    <p class="in-title">Get the full app experience</p>
+    <p class="in-title">Install Expedition 11</p>
     <ul class="in-benefits" id="installNudgeBenefits">
-      <li>⚡ Opens instantly — no browser, no address bar</li>
-      <li>📶 Keeps working even with patchy internet</li>
-      <li>🔥 One tap away, so your streak never slips</li>
+      <li>Launch directly from your device.</li>
+      <li>Reconnect for papers, AI and cloud sync.</li>
+      <li>Sign in with the same account to resume saved papers.</li>
     </ul>
     <p class="in-sub" id="installNudgeSub">Add Expedition 11 to your home screen — takes 5 seconds.</p>
     <div id="installNudgeSteps"></div>
@@ -2113,7 +2113,7 @@ body.theme-light #screen-home .home-stats-row .stat .lbl { color: #52627a; }
     return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   }
   function isIOS() {
-    return /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+    return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   }
 
   function registerSW() {
@@ -2147,21 +2147,28 @@ body.theme-light #screen-home .home-stats-row .stat .lbl { color: #52627a; }
     return true;
   }
 
-  function showNudge() {
-    if (!nudgeEl || !shouldOfferNudge()) return;
+  function showNudge(manual) {
+    if (!nudgeEl || isStandalone() || (!manual && (!shouldOfferNudge() || document.querySelector('dialog[open]')))) return;
     if (isIOS()) {
       subEl.textContent = "Add Expedition 11 to your home screen so it's one tap away tomorrow.";
       stepsEl.innerHTML = '<ol class="in-steps">'
-        + '<li>Tap the Share icon in Safari\'s toolbar</li>'
+        + '<li>Open this page in Safari and tap Share in Safari\'s toolbar</li>'
         + '<li>Choose "Add to Home Screen"</li>'
-        + '<li>Tap "Add" — done!</li>'
+        + '<li>Enable Open as Web App if shown, then tap Add</li>'
         + '</ol>';
       actionBtn.textContent = 'Got it';
       actionBtn.onclick = function () { dismiss(90); };
+    } else if (!deferredPrompt) {
+      subEl.textContent = /android/i.test(navigator.userAgent)
+        ? 'In Chrome, open ⋮ → Add to Home screen → Install.'
+        : 'In Chrome, open ⋮ → Cast, save, and share → Install page as app. In Edge, open Apps → Install this site as an app. On Mac, use Safari → File → Add to Dock.';
+      stepsEl.textContent='';
+      actionBtn.textContent='Got it';
+      actionBtn.onclick=hideNudge;
     } else {
       subEl.textContent = "Add Expedition 11 to your home screen so it's one tap away tomorrow — no need to remember the link.";
       stepsEl.innerHTML = '';
-      actionBtn.textContent = 'Add to Home Screen';
+      actionBtn.textContent = 'Install app';
       actionBtn.onclick = function () {
         if (!deferredPrompt) { dismiss(1); return; }
         deferredPrompt.prompt();
@@ -2207,6 +2214,11 @@ body.theme-light #screen-home .home-stats-row .stat .lbl { color: #52627a; }
   // Public hook: the app calls this right after a level-complete "aha"
   // moment, rather than nagging on first load. Small delay so it doesn't
   // collide with the completion overlay's own animation.
+  window.showAppInstall=function(){showNudge(true);};
+  const setInstalled=()=>document.documentElement.classList.add('app-installed');
+  if(isStandalone())setInstalled();
+  window.addEventListener('appinstalled',setInstalled);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')hideNudge();});
   window.maybeShowInstallNudge = function () {
     setTimeout(showNudge, 1800);
   };
@@ -2322,6 +2334,7 @@ body.theme-light #screen-home .home-stats-row .stat .lbl { color: #52627a; }
       Conquer 15 progressive levels per chapter. You've got 2 hearts per level — guard them well. Prepare for the JEE Arena.
     </p>
     <div class="intro-form">
+      <button type="button" class="install-entry hub-outline" onclick="showAppInstall()">Install app</button>
       <button id="introGoogle" type="button" class="study-google" data-google-progress onclick="event.stopPropagation();studySync.signin(this)">Continue with Google</button><button type="button" class="study-signout" data-study-signout hidden onclick="event.stopPropagation();studySync.signout(this)">Sign out</button><small class="study-status" data-cloud-status>Sign in to save progress across devices</small>
       <input type="text" id="explorerNameInput" class="intro-input" placeholder="Choose your Explorer Codename..." maxlength="18">
       <div id="usernameFeedback" style="color:var(--coral); font-size:0.85rem; margin-bottom:10px; display:none; font-family:'Space Mono',monospace;">Explorer Codename cannot be empty!</div>

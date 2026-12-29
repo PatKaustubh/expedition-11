@@ -499,3 +499,16 @@ body:has(:is(#visualPracticeDialog,#advancedPracticeDialog,.paper-session)[open]
 .study-signout{border:1px solid #8598b7;border-radius:10px;color:inherit;background:transparent;font:600 14px system-ui;min-height:42px;padding:8px 16px;cursor:pointer}
 .study-signout[hidden]{display:none!important}
 .study-signout:hover{background:#899ed82b}
+
+.paper-review h3{margin:1.4rem 0 .6rem;color:inherit}
+.paper-review p{line-height:1.6;margin:.5rem 0}
+.review-actions{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0 32px}
+.review-actions h3{flex-basis:100%}
+.paper-review button{min-height:44px}
+
+.app-installed .install-entry{display:none!important}
+.hub-header-actions{flex-wrap:wrap}
+#installNudge{max-height:85dvh;overflow:auto;bottom:max(12px,env(safe-area-inset-bottom))}
+#installNudge:not(.show){visibility:hidden}
+#installNudge.show{visibility:visible}
+#installNudge .in-sub{line-height:1.55}
