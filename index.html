@@ -2349,6 +2349,7 @@ body.theme-light #screen-home .home-stats-row .stat .lbl { color: #52627a; }
   <div class="sb-brand"><div class="sb-logo">11</div><span>Expedition</span></div>
   <button type="button" class="sb-item active" data-sb="home" onclick="sbNav('home')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5 8 3l6 5.5"/><path d="M3.5 7.5V13h9V7.5"/><path d="M6.5 13V9.5h3V13"/></svg></span><span class="sb-label">Home</span></button>
   <button type="button" class="sb-item" data-sb="subjects" onclick="sbNav('subjects')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5c1.5-.8 3.3-.8 5.5 0v9c-2.2-.8-4-.8-5.5 0v-9Z"/><path d="M13.5 3.5c-1.5-.8-3.3-.8-5.5 0v9c2.2-.8 4-.8 5.5 0v-9Z"/></svg></span><span class="sb-label">Subjects</span></button>
+  <button type="button" class="sb-item" data-sb="jeepractice" onclick="sbNav('jeepractice')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="3"/><circle cx="8" cy="8" r=".7"/></svg></span><span class="sb-label">JEE practice sets</span></button>
   <button type="button" class="sb-item" data-sb="mocks" onclick="sbNav('mocks')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h8v3.2c0 2-1.8 3.6-4 3.6s-4-1.6-4-3.6V2.5Z"/><path d="M4 3.5H2.3C2.3 5 3 5.9 4 6.1"/><path d="M12 3.5h1.7c0 1.5-.7 2.4-1.7 2.6"/><path d="M8 9.3V12"/><path d="M5.3 13.5h5.4"/><path d="M6.2 13.5c-.2-.9-.1-1.5.4-2h2.8c.5.5.6 1.1.4 2"/></svg></span><span class="sb-label">JEE mocks</span></button>
   <button type="button" class="sb-item" data-sb="formulas" onclick="sbNav('formulas')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12.5 12.5 2.5"/><path d="M2.5 2.5h4M2.5 2.5v4"/><path d="M9 12.5h4.5"/></svg></span><span class="sb-label">Formulas</span></button>
   <button type="button" class="sb-item" data-sb="notes" onclick="sbNav('notes')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2" width="10" height="12" rx="0.6"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg></span><span class="sb-label">Notes</span></button>
@@ -2460,6 +2461,7 @@ function sbNav(which) {
     switch (which) {
       case 'home': if (typeof renderHomeScreen === 'function') renderHomeScreen(); break;
       case 'subjects': if (typeof goToSubjects === 'function') goToSubjects(); break;
+      case 'jeepractice': if (window.openJeeLibrary) window.openJeeLibrary('chapters'); break;
       case 'mocks': if (typeof renderJeeArenaScreen === 'function') renderJeeArenaScreen(); break;
       case 'formulas': if (typeof openFormulaSheet === 'function') openFormulaSheet(); break;
       case 'notes': if (typeof openQuickNotes === 'function') openQuickNotes(); break;
@@ -9802,6 +9804,17 @@ function startNextJeeMock() {
   startGame();
 }
 
+// Curriculum navigation stays separate from the JEE paper library.
+function openCurriculumSubject(subjectId) {
+  const sub = getActiveData().find(s => s.id === subjectId);
+  if (!sub) return;
+  closeMobileNav();
+  document.querySelectorAll('#sidebarNav .sb-item').forEach(item =>
+    item.classList.toggle('active', item.dataset.sb === 'subjects'));
+  setBodyThemeClass(sub.theme);
+  state.curSubj = sub;
+  loadChapters();
+}
 function goToSubjects(navOpts) {
   AudioSys.startPeacefulAmbient();
   document.getElementById('appTitleText').textContent = 'Expedition Hub';
@@ -9824,10 +9837,7 @@ function goToSubjects(navOpts) {
       <span class="hub-progress"><span class="hub-progress-label"><span>Levels completed</span><strong>${pct}%</strong></span>
       <span class="hub-track" style="display:block"><span class="hub-fill" style="display:block;width:${pct}%"></span></span></span>
       <span class="hub-action">View chapters <span aria-hidden="true">→</span></span>`;
-    card.onclick = () => {
-      if (window.openJeeLibrary) return window.openJeeLibrary('chapters', sub.id);
-      setBodyThemeClass(sub.theme); state.curSubj = sub; loadChapters();
-    };
+    card.onclick = () => openCurriculumSubject(sub.id);
     grid.appendChild(card);
   });
   updateStats(); renderLeaderboard(); renderDailyPanel(); renderActivityPanel(); renderExamCountdownChip(); renderWeeklyGoalPanel(); renderPyqSubjectGrid(); renderResumePanel(); renderQuickNotesPreview(); renderWeakChapterPanel(); toggleAdvancedPanels(); renderStreakRiskBanner(); renderBackupReminderBanner(); renderFreshSessionBanner(); renderChallengeBanner(); renderReferralWelcomeToast(); maybeShowProtectProgressModal(); showScreen('screen-subjects', navOpts);

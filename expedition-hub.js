@@ -63,12 +63,12 @@
       '<button type="button" id="homeAudioToggle" class="hub-audio" aria-pressed="true">' + icon('sound') + '<span class="audio-label">Audio off</span></button></div></header>' +
       '<div class="hub-feature-grid"><div class="hub-feature"><div id="hubTrack">' + trackButtons() + '</div>' +
       '<h3 id="hubFeatureTitle">Practice for JEE Main</h3><p id="hubFeatureDesc">Build accuracy with chapter practice and focused revision.</p>' +
-      '<div class="hub-feature-actions"><button type="button" class="hub-primary" data-hub-action="chapters">Practice by subject ' + icon('arrow') + '</button>' +
+      '<div class="hub-feature-actions"><button type="button" class="hub-primary" data-hub-action="chapters">JEE practice sets ' + icon('arrow') + '</button>' +
       '<button type="button" class="hub-secondary" data-hub-action="pyqs">Explore PYQs</button></div>' + art + '</div>' +
       '<aside class="hub-overview"><div class="hub-overview-icon">' + icon('target') + '</div><h3>Preparation overview</h3><p id="hubOverviewText">Your current class progress</p>' +
       '<div class="hub-metrics"><div><strong id="hubLevels">0</strong><span>Levels cleared</span></div><div><strong id="hubStreak">0</strong><span>Day streak</span></div></div>' +
       '<button type="button" class="hub-text-btn" data-hub-action="resume">Continue practice ' + icon('arrow') + '</button></aside></div>' +
-      '<div class="hub-section-title"><div><div class="hub-kicker">CURRICULUM</div><h3>Practice by subject</h3><p>Choose a subject to browse chapters and start a set.</p></div>' +
+      '<div class="hub-section-title"><div><div class="hub-kicker">CURRICULUM</div><h3>Curriculum subjects</h3><p>Browse your class chapters and levels by subject.</p></div>' +
       '<button type="button" class="hub-outline" data-hub-action="foundation">All chapters ' + icon('arrow') + '</button></div>' +
       '<div class="hub-subject-grid" id="hubSubjects"></div>' +
       '<div class="hub-section-title hub-tools-title"><div><div class="hub-kicker">REVISION</div><h3>Study tools</h3></div></div>' +
@@ -82,10 +82,11 @@
       if (button.dataset.track) return setTrack(button.dataset.track);
       if (button.dataset.class) return switchStandard(button.dataset.class);
       if (button.id === 'homeAudioToggle') return AudioSys.toggleMute();
-      if (button.dataset.subject) return openJeeLibrary('chapters', button.dataset.subject);
+      if (button.dataset.subject) return openCurriculumSubject(button.dataset.subject);
       const action = button.dataset.hubAction;
-      if (action === 'chapters' || action === 'pyqs' || action === 'foundation') openJeeLibrary(action);
-      if (action === 'resume') { if (findResumeTarget()) resumePractice(); else openJeeLibrary('chapters'); }
+      if (action === 'chapters' || action === 'pyqs') openJeeLibrary(action);
+      if (action === 'foundation') sbNav('subjects');
+      if (action === 'resume') { if (findResumeTarget()) resumePractice(); else sbNav('subjects'); }
       if (action === 'mocks') sbNav('mocks');
       if (action === 'mistakes') openMistakeBank();
       if (action === 'formulas') openFormulaSheet();
@@ -491,7 +492,7 @@
     const brand = nav.querySelector('.sb-brand');
     const groups = [
       ['Workspace', ['home']],
-      ['Practice', ['subjects','mocks','timedquiz']],
+      ['Practice', ['subjects','jeepractice','mocks','timedquiz']],
       ['Review', ['formulas','notes','flashcards','analytics','leaderboard']]
     ];
     const used = new Set();
