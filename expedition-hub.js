@@ -64,7 +64,7 @@
       '<div class="hub-feature-grid"><div class="hub-feature"><div id="hubTrack">' + trackButtons() + '</div>' +
       '<h3 id="hubFeatureTitle">Practice for JEE Main</h3><p id="hubFeatureDesc">Build accuracy with chapter practice and focused revision.</p>' +
       '<div class="hub-feature-actions"><button type="button" class="hub-primary" data-hub-action="chapters">JEE practice sets ' + icon('arrow') + '</button>' +
-      '<button type="button" class="hub-secondary" data-hub-action="pyqs">Explore PYQs</button></div>' + art + '</div>' +
+      '<button type="button" class="hub-secondary" data-hub-action="pyqs">PYQs by year &amp; shift</button></div>' + art + '</div>' +
       '<aside class="hub-overview"><div class="hub-overview-icon">' + icon('target') + '</div><h3>Preparation overview</h3><p id="hubOverviewText">Your current class progress</p>' +
       '<div class="hub-metrics"><div><strong id="hubLevels">0</strong><span>Levels cleared</span></div><div><strong id="hubStreak">0</strong><span>Day streak</span></div></div>' +
       '<button type="button" class="hub-text-btn" data-hub-action="resume">Continue practice ' + icon('arrow') + '</button></aside></div>' +
@@ -276,6 +276,62 @@
   function yearOptions(years, selected) {
     return years.map(y => '<option value="' + y + '"' + (String(y) === selected ? ' selected' : '') + '>' + y + '</option>').join('');
   }
+  function showPaperPreview(panel,row,subject){
+    const url=new URL(row.files[subject]||row.files.full);
+    if(url.protocol!=='https:')return;
+    panel.innerHTML='<p>Publisher PDF · Self-check your answers. The source may include worked solutions.</p><textarea aria-label="Your answers" placeholder="Record answers here while practising" style="width:100%;margin:8px 0"></textarea><iframe title="Exam paper" style="width:100%;height:55vh;border:0"></iframe><a target="_blank" rel="noopener noreferrer">Open paper separately</a>';
+    panel.querySelector('iframe').src=url.href;panel.querySelector('a').href=url.href;
+    const notes=panel.querySelector('textarea'),key='notes-'+url.pathname;
+    try{notes.value=localStorage.getItem(key)||'';}catch{}
+    notes.oninput=()=>{try{localStorage.setItem(key,notes.value);}catch{}};
+  }
+  async function scanPicker(year,subject,current) {
+    const [index,extra,supplements]=await Promise.all(['scanIndex','paperExtras','ntaSupplements'].map(k=>fetchExpandedPyqDoc(k)));
+    if(current!==requestId)return;
+    const rows=[...(index[year]||[]),...[...(extra[year]||[]),...(supplements[year]||[])].map(r=>({...r,subjects:Object.keys(r.files)}))], panel=el('mainYearContent');
+    if(!rows.length){panel.textContent='Shifts unavailable. Please retry.';return;}
+    panel.innerHTML='<div class="library-filters"><label>Exam shift<select id="scanShift">'+rows.map((r,i)=>'<option value="'+i+'">'+esc(r.title)+(r.files?' · PDF':'')+'</option>').join('')+'</select></label><label>Practice<select id="scanSubject"></select></label></div><p>Original solved pages · Uncover the questions gradually and compare your notes with the printed solutions. Self-checked only.</p><button class="hub-primary" id="openScan">Practice from paper</button> <button class="hub-outline" id="oldBank">Original archive</button><p role="status" id="scanStatus"></p>';
+    const row=()=>rows[Number(el('scanShift').value)];
+    const change=()=>{el('scanStatus').replaceChildren();el('scanSubject').innerHTML=row().subjects.map(id=>'<option value="'+id+'" '+(subject===id?'selected':'')+'>'+esc(subjects.find(s=>s.id===id)?.name||'Full paper')+'</option>').join('');};
+    el('scanShift').onchange=change;change();
+    el('oldBank').onclick=()=>{libraryMode='pyqs';selectedYear=String(year);renderLibrary();};
+    el('openScan').onclick=async()=>{
+      if(row().files)return showPaperPreview(el('scanStatus'),row(),subject);
+      const k=row().key+'_'+el('scanSubject').value;
+      const doc=await fetchExpandedPyqDoc(k);
+      if(current!==requestId||k!==row().key+'_'+el('scanSubject').value)return;
+      if(!doc.pages?.length){el('scanStatus').textContent='Could not load pages. Please retry.';return;}
+      el('jeeLibraryDialog').close();
+      const dlg=document.createElement('dialog');dlg.className='jee-library';document.body.append(dlg);
+      dlg.innerHTML='<div class="library-shell"><header class="library-header"><h2>'+esc(doc.title)+'</h2><button class="hub-outline" data-dismiss>Close ×</button></header><div class="library-filters"><button class="hub-outline" data-back>Previous</button><span data-counter></span><button class="hub-outline" data-forward>Next</button><label>Reveal page<input type="range" min="5" max="100" value="20"></label></div><textarea aria-label="Your answers" placeholder="Record your answers here before revealing the solution" style="width:100%;margin:10px 0"></textarea><div style="overflow:auto;background:white"><img style="display:block;width:100%;min-width:660px" alt="Scanned exam page"></div></div>';
+      let page=0;const get=s=>dlg.querySelector(s),img=get('img'),slider=get('input'),notes=get('textarea');
+      function reveal(){img.style.clipPath='inset(0 0 '+(100-Number(slider.value))+'% 0)';}
+      function draw(){
+        get('[data-counter]').textContent='Page '+(page+1)+' / '+doc.pages.length;
+        get('[data-back]').disabled=page===0;get('[data-forward]').disabled=page===doc.pages.length-1;
+        img.src=doc.pages[page];slider.value=20;reveal();dlg.scrollTop=0;
+        try{notes.value=localStorage.getItem(k+'-notes-'+page)||'';}catch{notes.value='';}
+      }
+      notes.oninput=()=>{try{localStorage.setItem(k+'-notes-'+page,notes.value);}catch{}};
+      slider.oninput=reveal;get('[data-back]').onclick=()=>{page--;draw();};get('[data-forward]').onclick=()=>{page++;draw();};
+      get('[data-dismiss]').onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();draw();dlg.showModal();
+    };
+  }
+  function addWorkedSolution(container,q) {
+    if(!q.worked)return;
+    const url=new URL(q.worked);
+    if(url.protocol!=='https:'||!['cdn1.byjus.com','www.allenoverseas.com','allenwebsite-general.s3.ap-south-1.amazonaws.com','d23hiuzhfk4xdw.cloudfront.net'].includes(url.hostname))return;
+    const details=document.createElement('details');
+    const label=document.createElement('summary');label.textContent='View worked solution · Q'+q.number+' · '+(q.year===2023?'BYJU’S':'ALLEN');
+    label.style.cssText='padding:14px 0;cursor:pointer;font-weight:700';
+    const link=document.createElement('a');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open PDF separately if preview is unavailable';
+    details.append(label,link);container.append(details);
+    details.ontoggle=()=>{
+      if(!details.open||details.querySelector('iframe'))return;
+      const frame=document.createElement('iframe');frame.title='Worked solution for question '+q.number;
+      frame.style.cssText='width:100%;height:58vh;border:0;background:white';frame.src=url.href;details.append(frame);
+    };
+  }
   async function renderMainLibrary() {
     const current = ++requestId, content = el('libraryContent');
     content.innerHTML = '<p class="library-note">Loading JEE Main archive…</p>';
@@ -284,30 +340,21 @@
       '</select></label></div><div id="mainYearContent" class="library-note">Loading…</div>';
     el('mainYear').onchange = e => { mainYear = e.target.value; renderMainLibrary(); };
     const year = Number(mainYear), subject = librarySubject;
-    if (year < 2023) {
-      const data = await fetchPyqData(subject, year);
-      if (current !== requestId || libraryMode !== 'mainpaper') return;
-      mainSource = (data.questions || []).filter(isPyqQuestionUsable);
-      mainPages = data.pages || [];
-      el('mainYearContent').innerHTML = '<h3>JEE Main ' + year + '</h3><p>' + mainSource.length +
-        ' readable extracted questions. Source text may contain extraction errors.</p>' +
-        '<div class="library-filters"><label>Set size<select id="mainCount"><option>5</option><option selected>10</option><option>20</option></select></label></div>' +
-        (mainSource.length ? '<button type="button" class="hub-primary" data-start-main>Start practice</button>' : '') +
-        (mainPages.length ? ' <button type="button" class="hub-outline" data-view-main-pages>Read source pages</button>' : '');
-      return;
-    }
-    const index = await fetchExpandedPyqDoc('shiftIndex');
+    if(year<2023)return scanPicker(year,subject,current);
+    const [index,extra] = await Promise.all(['shiftIndex','paperExtras'].map(k=>fetchExpandedPyqDoc(k)));
     if (current !== requestId) return;
-    const rows = index[year] || [];
+    const rows = [...(index[year]||[]),...(extra[year]||[])];
     const panel = el('mainYearContent');
     if (!rows.length) { panel.textContent = 'Could not load shifts. Please reopen the library.'; return; }
     panel.innerHTML = '<div class="library-filters"><label>Exam shift<select id="mainShift">' +
-      rows.map((r,i)=>'<option value="'+i+'">'+esc(r.title)+'</option>').join('') +
+      rows.map((r,i)=>'<option value="'+i+'">'+esc(r.title)+(r.files?' · PDF':'')+'</option>').join('') +
       '</select></label><label>Practice<select id="mainScope"><option value="subject">Selected subject</option><option value="full">Full paper</option></select></label></div><div id="shiftStatus" role="status"></div>';
     let generation = 0;
     async function loadShift() {
       const token = ++generation, row = rows[Number(el('mainShift').value)];
       const status = el('shiftStatus');
+      el('mainScope').parentElement.hidden=!!row.files;
+      if(row.files)return showPaperPreview(status,row,subject);
       status.textContent = 'Loading questions…';
       const ids = el('mainScope').value === 'full' ? ['math','physics','chemistry'] : [subject];
       const docs = await Promise.all(ids.map(id=>fetchExpandedPyqDoc(row.key+'_'+id)));
@@ -368,14 +415,14 @@
     content.innerHTML = '<div class="library-filters"><label>Exam year<select id="advancedYear">' +
       yearOptions(expandedYears, advancedYear) + '</select></label></div><div id="advancedYearContent" class="library-note">Loading…</div>';
     el('advancedYear').onchange = e => { advancedYear = e.target.value; renderAdvancedLibrary(); };
-    const data = await fetchExpandedPyqDoc((Number(advancedYear)<2025 ? 'keyed_' : 'advanced_') + librarySubject + '_' + advancedYear);
+    const data = await fetchExpandedPyqDoc('worked_' + librarySubject + '_' + advancedYear);
     if (current !== requestId || libraryMode !== 'papers') return;
     advancedSet = Array.isArray(data.questions) ? data.questions : [];
     el('advancedYearContent').innerHTML = '<h3>JEE Advanced ' + advancedYear + '</h3><p>' + advancedSet.length +
       ' original questions across Papers 1 and 2. Diagrams and option labels are preserved.</p>' +
       '<div class="library-filters"><label>Paper<select id="advancedPaper"><option value="all">Both papers</option><option value="1">Paper 1</option><option value="2">Paper 2</option></select></label></div>' +
       '<p>' + (advancedSet.some(q => q.answer) ? 'Check answers and open available worked solutions after attempting.' : 'Answer keys are unavailable for this year. Browse in self-study mode.') +
-      '</p><button type="button" class="hub-primary" data-start-visual ' + (!advancedSet.length ? 'disabled' : '') + '>Browse subject questions</button>';
+      '</p><button type="button" class="hub-primary" data-start-visual ' + (!advancedSet.length ? 'disabled' : '') + '>Attempt Advanced questions</button>';
   }
   function startVisualPractice() {
     const advanced = libraryMode === 'papers';
@@ -422,6 +469,7 @@
         '<button type="button" class="hub-outline" data-next>' + (index === questions.length-1 ? 'Done' : 'Next') + '</button>' +
         '<a href="' + esc(q.source) + '" target="_blank" rel="noopener noreferrer">Source paper ↗</a>' +
         (q.keySource ? '<a href="' + esc(q.keySource) + '" target="_blank" rel="noopener noreferrer">Answer key ↗</a>' : '') + '</div></div>';
+      if(!keyed)addWorkedSolution(el('visualFeedback'),q);
       dialog.querySelector('[data-close]').onclick = () => dialog.close();
       dialog.querySelector('[data-prev]').onclick = () => { if (index > 0) { index--; draw(); } };
       dialog.querySelector('[data-next]').onclick = () => { if (index+1 < questions.length) { index++; draw(); } else dialog.close(); };
@@ -453,10 +501,7 @@
         if (q.exp) {
           const note=document.createElement('p'); note.textContent=q.exp; feedback.append(note);
         }
-        if (q.worked && /^https:\/\/(cdn1\.byjus\.com|www\.allenoverseas\.com)\//.test(q.worked)) {
-          const link=document.createElement('a'); link.href=q.worked; link.target='_blank'; link.rel='noopener noreferrer';
-          link.textContent='Worked solution · Q'+q.number+' (PDF)'; feedback.append(document.createElement('br'),link);
-        }
+        addWorkedSolution(feedback,q);
       };
       dialog.scrollTop = 0;
     }
