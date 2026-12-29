@@ -61,6 +61,7 @@
     hub.innerHTML = '<header class="hub-heading"><div><div class="hub-kicker">EXPEDITION / STUDENT WORKSPACE</div><h2>JEE practice hub</h2><p id="hubGreeting">Your study workspace</p></div>' +
       '<div class="hub-header-actions"><div class="hub-segment" aria-label="Class"><button type="button" data-class="11">Class 11</button><button type="button" data-class="12">Class 12</button></div>' +
       '<button type="button" id="homeAudioToggle" class="hub-audio" aria-pressed="true">' + icon('sound') + '<span class="audio-label">Audio off</span></button></div></header>' +
+      '<section class="study-strip"><div><strong data-account-title>Save your progress</strong><small data-cloud-status>Resume your PYQs on any device</small></div><button type="button" class="study-google" data-google-progress onclick="studySync.signin(this)">Continue with Google</button></section>' +
       '<div class="hub-feature-grid"><div class="hub-feature"><div id="hubTrack">' + trackButtons() + '</div>' +
       '<h3 id="hubFeatureTitle">Practice for JEE Main</h3><p id="hubFeatureDesc">Build accuracy with chapter practice and focused revision.</p>' +
       '<div class="hub-feature-actions"><button type="button" class="hub-primary" data-hub-action="chapters">JEE practice sets ' + icon('arrow') + '</button>' +
@@ -97,6 +98,7 @@
   }
   function refreshJeeHub() {
     if (!el('jeeHub')) return;
+    window.studySync?.refresh();
     el('hubTrack').innerHTML = trackButtons();
     el('hubFeatureTitle').textContent = 'Practice for ' + trackName();
     el('hubFeatureDesc').textContent = track === 'advanced'

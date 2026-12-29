@@ -16,6 +16,10 @@
   const getUser=()=>auth?.currentUser;
   const linked=()=>getUser()&&!getUser().isAnonymous;
   function status(message){
+    const user=getUser();
+    document.querySelectorAll('[data-account-title]').forEach(n=>{
+      n.textContent=linked()?'Signed in'+(user.email?' · '+user.email:''):'Save your progress';
+    });
     document.querySelectorAll('[data-cloud-status],#visualPracticeDialog [data-save]').forEach(n=>{
       n.textContent=message;
       if(session?.failed&&linked()){

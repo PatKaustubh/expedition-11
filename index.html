@@ -2322,6 +2322,7 @@ body.theme-light #screen-home .home-stats-row .stat .lbl { color: #52627a; }
       Conquer 15 progressive levels per chapter. You've got 2 hearts per level — guard them well. Prepare for the JEE Arena.
     </p>
     <div class="intro-form">
+      <button id="introGoogle" type="button" class="study-google" data-google-progress onclick="event.stopPropagation();studySync.signin(this)">Continue with Google</button><small class="study-status" data-cloud-status>Sign in to save progress across devices</small>
       <input type="text" id="explorerNameInput" class="intro-input" placeholder="Choose your Explorer Codename..." maxlength="18">
       <div id="usernameFeedback" style="color:var(--coral); font-size:0.85rem; margin-bottom:10px; display:none; font-family:'Space Mono',monospace;">Explorer Codename cannot be empty!</div>
 
@@ -2341,7 +2342,6 @@ body.theme-light #screen-home .home-stats-row .stat .lbl { color: #52627a; }
       </div>
 
       <button class="intro-btn" id="introStartBtn" onclick="registerExplorer()">Start Expedition →</button>
-      <button id="introGoogle" type="button" class="study-google" data-google-progress onclick="event.stopPropagation();studySync.signin(this)">Continue with Google</button><small class="study-status" data-cloud-status>Sign in to save progress across devices</small>
     </div>
   </div>
 </div>
@@ -2646,6 +2646,7 @@ function sbNav(which) {
     </div>
 
     <div class="screen" id="screen-subjects">
+      <section class="study-strip"><div><strong data-account-title>Save your progress</strong><small data-cloud-status>Resume your PYQs on any device</small></div><button type="button" class="study-google" data-google-progress onclick="studySync.signin(this)">Continue with Google</button></section>
       <!-- CHALLENGE-ACCEPTED BANNER — shown when arriving via a friend's
            "Challenge a Friend" share link (?challenge=...&score=...&from=...).
            Fully client-side: the whole challenge is encoded in the URL, no
