@@ -34,3 +34,15 @@ test('Advanced keyed years and self-study years remain separate',()=>{
     assert.ok(read('advanced_'+s+'_2026').questions.every(q=>q.answer));
   }
 });
+test('shift catalog resolves to complete distinct papers',()=>{
+ const catalog=read('shiftIndex');
+ for(const [year,rows] of Object.entries(catalog))for(const row of rows){
+  const qs=['math','physics','chemistry'].flatMap(subject=>read(row.key+'_'+subject).questions);
+  assert.equal(qs.length,year>=2025?75:90);
+  assert.equal(new Set(qs.map(q=>q.number)).size,qs.length);
+  for(const q of qs){
+   assert.equal(q.paperTitle,row.title);
+   for(const src of q.images)assert.ok(fs.existsSync(path.join(root,src)));
+  }
+ }
+});
