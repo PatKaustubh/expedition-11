@@ -63,10 +63,10 @@ def parse(job):
    if num>count*3:continue
    subject=sub if sub!='full' else order[(num-1)//count];n=(num-1)%count+1
   if n>count:continue
-  m=re.match(r'(?:Official\s+Ans\.\s+by\s+NTA|Ans\.|Answer|Correct Answer:)\s*\(?\s*([A-D]|-?\d+(?:\.\d+)?)\s*(?:\)|$)',line)
+  m=re.match(r'(?:Official\s+Ans\.?\s+by\s+NTA|Ans\.|Answer|Correct Answer:)\s*\(?\s*([A-D]|-?\d+(?:\.\d+)?)\s*(?:\)|$)',line)
   if not m or re.search(r'\bor\b|bonus|drop',line,re.I) and not line.startswith('Correct Answer'):continue
   val=m[1]
-  if '2025_10_' in file and n>20:
+  if '2025_10_' in file and n>20 and '(' in line:
    match=re.fullmatch(r'Correct Answer: \([1-4]\) (\d+)',line)
    if not match:continue
    val=match[1]
@@ -83,7 +83,7 @@ def parse(job):
   if not imgs:continue
   q=dict(id=key+'-'+code,subject=subject,number=n,year=year,paperTitle=title,answer=val,type='single' if n<=20 else 'numeric',images=imgs,source=url or '',publisher=True)
   if url:q['worked']=url+'#page='+str(regions[ar][0]+1)
-  if stop[0]-ar<4:q['steps']=crop((ar,ay),stop,code+'sol')
+  if stop[0]-ar<4 and not (url and os.environ.get('ONLY_MISSING')):q['steps']=crop((ar,ay),stop,code+'sol')
   if q.get("steps") or url:out[code]=q
  for s in set(q['subject'] for q in out.values()):
   qs=[q for q in out.values() if q['subject']==s]

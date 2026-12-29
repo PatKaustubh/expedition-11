@@ -20,7 +20,7 @@ if(process.argv.includes('--apply'))await db.runTransaction(async tx=>{
   if(!s.exists)tx.create(s.ref,next);
   else if(require('node:util').isDeepStrictEqual(s.data(),next))continue;
   else if(process.argv.includes('--extend')){
-   const previous=JSON.parse(require('node:child_process').execFileSync('git',['show','dc6891c4:pyq-archive/'+s.id+'.json'],{encoding:'utf8'}));
+   const previous=JSON.parse(require('node:child_process').execFileSync('git',['show','588eeb16:pyq-archive/'+s.id+'.json'],{encoding:'utf8'}));
    if(!require('node:util').isDeepStrictEqual(s.data(),next)){
     assert.deepEqual(s.data(),previous);
     for(const old of previous.questions||[])assert(next.questions.some(q=>q.id===old.id && (q.answer===old.answer || corrections[q.id]===old.answer+'>'+q.answer)));
