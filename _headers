@@ -1,0 +1,11 @@
+/
+  Cache-Control: no-cache
+  X-Content-Type-Options: nosniff
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/educator_control_panel.html
+  Cache-Control: no-store
+/*
+  Referrer-Policy: strict-origin-when-cross-origin

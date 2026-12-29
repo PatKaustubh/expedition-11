@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Expedition 11 — Class 11 Math, Physics & Chemistry</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%230b1320%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2222%22 fill=%22none%22 stroke=%22%23c99c51%22 stroke-width=%222%22/%3E%3Ctext x=%2232%22 y=%2240%22 font-family=%22Georgia,serif%22 font-size=%2220%22 font-weight=%22700%22 text-anchor=%22middle%22 fill=%22%23e8c382%22%3E11%3C/text%3E%3C/svg%3E">
 
@@ -1901,6 +1901,179 @@ body.theme-light .title-wrap h2 {
 }
 .hint-available-toast.show { display: block; }
 </style>
+<style id="expedition-refresh">
+/* Shared navigation and accessible controls */
+* { box-sizing: border-box; }
+body { padding-top: 0; }
+.dev-banner { display: none !important; }
+:focus-visible { outline: 3px solid #5c83ed !important; outline-offset: 3px; }
+button { font: inherit; }
+#sidebarNav button.sb-item, #sidebarNav button#sidebarCollapseBtn {
+  border: 0; background: transparent; text-align: left; width: 100%; cursor: pointer;
+}
+#sidebarNav button.sb-item.active { background: rgba(112,147,255,.18); }
+#sidebarNav { background: #17243b; border-color: #31415d; }
+#sidebarNav .sb-item, #sidebarNav .sb-icon { color: #c2cde0; }
+#sidebarNav .sb-item.active, #sidebarNav .sb-item.active .sb-icon { color: #fff; }
+#sidebarNav .sb-item { font-family: 'Public Sans', system-ui, sans-serif; font-size: .86rem; letter-spacing: 0; border-radius: 9px; min-height: 38px; }
+#sidebarNav .sb-brand span { color: #f4f7ff; font-family: 'Public Sans', system-ui, sans-serif; }
+body:has(#screen-subjects.active) { background: #f3f6fb; }
+body:has(#screen-subjects.active) #bgCanvas { opacity: 0; }
+body:has(#screen-subjects.active) #mainApp { color: #17243b; }
+#screen-subjects {
+  --hub-ink: #17243b; --hub-muted: #52627a; --hub-line: #dce3ef;
+  font-family: 'Public Sans', system-ui, sans-serif; color: var(--hub-ink);
+}
+#screen-subjects .subject-hero {
+  position: relative; overflow: hidden; isolation: isolate; padding: clamp(24px,4vw,44px);
+  border-radius: 22px; color: #fff; margin: 8px 0 34px;
+  background: linear-gradient(115deg,#172b50 0%,#24477a 60%,#365e91 100%);
+  box-shadow: 0 12px 28px rgba(28,53,92,.15);
+}
+#screen-subjects .subject-hero::after {
+  content: ''; position: absolute; z-index: -1; width: 290px; height: 290px;
+  right: -38px; top: -115px; border: 1px solid rgba(255,255,255,.22);
+  border-radius: 50%; box-shadow: 0 0 0 24px rgba(255,255,255,.035),0 0 0 49px rgba(255,255,255,.035),0 0 0 76px rgba(255,255,255,.035),0 0 0 105px rgba(255,255,255,.035);
+  pointer-events: none;
+}
+#screen-subjects .hub-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: .75rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #d5e5ff; }
+#screen-subjects .subject-hero h2 { margin: 10px 0 8px; font: 700 clamp(2rem,4vw,3.15rem)/1.12 'Public Sans',system-ui,sans-serif; color: #fff; letter-spacing: -.045em; }
+#screen-subjects .subject-hero p { margin: 0; max-width: 530px; color: #e2ebfa; font-size: 1rem; line-height: 1.55; }
+#screen-subjects .hub-section-heading, #screen-subjects .pyq-section-title { margin: 0 0 15px; }
+#screen-subjects .hub-section-heading h3, #screen-subjects .pyq-section-title h3 { margin: 0 0 4px; font: 700 1.35rem/1.3 'Public Sans',system-ui,sans-serif; color: var(--hub-ink); letter-spacing: -.025em; }
+#screen-subjects .hub-section-heading p, #screen-subjects .pyq-section-title p { margin: 0; color: var(--hub-muted); font: 400 .92rem/1.5 'Public Sans',system-ui,sans-serif; }
+#screen-subjects .grid-container { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
+#screen-subjects .hub-card {
+  --accent: #315fbe; --tint: #e9f0ff; --brass-light: var(--accent);
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start;
+  gap: 0; text-align: left; width: 100%; min-width: 0; padding: 20px;
+  color: var(--hub-ink); background: #fff !important; border: 1px solid var(--hub-line);
+  border-radius: 16px; box-shadow: 0 3px 10px rgba(23,36,59,.04) !important;
+  transition: border-color .16s, box-shadow .16s, transform .16s; cursor: pointer;
+}
+#screen-subjects .hub-card[data-subject="physics"] { --accent: #7046b1; --tint: #f1eaff; }
+#screen-subjects .hub-card[data-subject="chemistry"] { --accent: #087568; --tint: #def5ee; }
+#screen-subjects .hub-card::before { display: none !important; }
+#screen-subjects .hub-card:hover { border-color: var(--accent); box-shadow: 0 7px 20px rgba(23,36,59,.10) !important; transform: translateY(-2px); }
+#screen-subjects .hub-card .ico { width: 48px; height: 48px; border-radius: 13px; background: var(--tint); color: var(--accent); margin: 0 0 17px; }
+#screen-subjects .hub-card h3 { color: var(--hub-ink); font: 700 1.18rem/1.3 'Public Sans',system-ui,sans-serif; margin: 0 0 5px; }
+#screen-subjects .hub-card p, #screen-subjects .hub-card .pyq-years-hint { color: var(--hub-muted); font: 400 .84rem/1.5 'Public Sans',system-ui,sans-serif; margin: 0; letter-spacing: 0; }
+#screen-subjects .hub-progress { width: 100%; margin-top: 19px; }
+#screen-subjects .hub-progress-label { display: flex; justify-content: space-between; gap: 8px; color: var(--hub-muted); font-size: .75rem; }
+#screen-subjects .hub-track { height: 5px; background: #e6ebf3; border-radius: 8px; overflow: hidden; margin-top: 7px; }
+#screen-subjects .hub-fill { height: 100%; background: var(--accent); border-radius: inherit; }
+#screen-subjects .hub-action { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 17px; padding-top: 13px; border-top: 1px solid #e6ebf3; color: var(--accent); font-weight: 700; font-size: .84rem; }
+#screen-subjects .pyq-section-title { margin-top: 34px; }
+#screen-subjects .hub-card.pyq-card .pyq-lock-badge { position: static; margin-top: 12px; background: var(--tint); border: 0; color: var(--accent); font: 700 .72rem/1.4 'Public Sans',system-ui,sans-serif; text-transform: none; letter-spacing: 0; }
+#screen-subjects .pyq-banner { background: #fff; border: 1px solid var(--hub-line); border-radius: 16px; color: var(--hub-ink); text-align: left; width: 100%; }
+#screen-subjects .pyq-banner-left p { color: var(--hub-muted); }
+#screen-subjects .pyq-banner-cta { color: #315fbe; border-color: #cbd8ef; }
+#screen-subjects .pyq-banner-left h3 { font-family: 'Public Sans',system-ui,sans-serif; }
+@media (max-width: 760px) {
+  #screen-subjects .grid-container { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #screen-subjects .subject-hero { margin-top: 0; border-radius: 16px; }
+}
+@media (max-width: 510px) {
+  #screen-subjects .grid-container { grid-template-columns: 1fr; gap: 10px; }
+  #screen-subjects .hub-card { padding: 16px; }
+  #screen-subjects .hub-card .ico { margin-bottom: 10px; }
+  #screen-subjects .hub-progress { margin-top: 12px; }
+  #screen-subjects .hub-action { margin-top: 12px; padding-top: 9px; }
+  #screen-subjects .pyq-banner { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+#screen-subjects .hub-card[data-subject="mixed"] { grid-column: 1 / -1; }
+@media (min-width: 761px) {
+  #screen-subjects .hub-card[data-subject="mixed"] { display: grid; grid-template-columns: 48px 1fr auto; column-gap: 16px; align-items: center; }
+  #screen-subjects .hub-card[data-subject="mixed"] .ico { grid-row: 1 / 3; margin: 0; }
+  #screen-subjects .hub-card[data-subject="mixed"] h3 { grid-column: 2; margin: 0; }
+  #screen-subjects .hub-card[data-subject="mixed"] p { grid-column: 2; }
+  #screen-subjects .hub-card[data-subject="mixed"] .hub-progress { display: none; }
+  #screen-subjects .hub-card[data-subject="mixed"] .hub-action { grid-column: 3; grid-row: 1 / 3; border: 0; padding: 0; margin: 0; gap: 12px; }
+}
+
+body.has-sidebar .dashboard-row #screen-subjects { width: 100%; min-width: 0; }
+#sidebarNav { background: #17243b !important; }
+#sidebarNav .sb-item.active { background: #30476d !important; box-shadow: none !important; color: #fff !important; }
+#sidebarNav .sb-item.active .sb-icon { color: #c9dcff !important; }
+#sidebarNav .sb-brand { gap: 10px; }
+#sidebarNav .sb-brand span { white-space: nowrap; }
+#sidebarNav #reopenRemovedTab {
+  position: static !important; width: 100%; padding: 9px 10px !important;
+  background: transparent !important; color: #c2cde0 !important;
+  border: 0 !important; box-shadow: none !important; font-size: .82rem !important;
+}
+body.sidebar-collapsed #sidebarNav #reopenRemovedTab .sb-label { display: none; }
+body.sidebar-collapsed #sidebarNav #reopenRemovedTab::before { content: '💬'; }
+@media (max-width: 950px) {
+  body.mobile-nav-open #sidebarNav #reopenRemovedTab .sb-label { display: inline; }
+  body.mobile-nav-open #sidebarNav #reopenRemovedTab::before { content: none; }
+}
+#screen-subjects .hub-card { border-color: var(--hub-line) !important; }
+#screen-subjects .hub-card .ico {
+  border: 0 !important; box-shadow: none !important; border-radius: 13px !important;
+  background: var(--tint) !important; width: 48px; height: 48px;
+}
+#screen-subjects .hub-card h3 { font-size: 1.18rem !important; }
+#screen-subjects .hub-card:hover { border-color: var(--accent) !important; }
+body:not(.theme-light):has(#screen-subjects.active) { background: #111b2c; }
+body:not(.theme-light) #screen-subjects {
+  --hub-ink: #edf3ff; --hub-muted: #b7c5db; --hub-line: #33435b;
+}
+body:not(.theme-light) #screen-subjects .hub-card { background: #1d2b41 !important; }
+body:not(.theme-light) #screen-subjects .hub-card { --accent: #9abbff; --tint: #293e62; }
+body:not(.theme-light) #screen-subjects .hub-card[data-subject="physics"] { --accent: #c4a8ff; --tint: #40305d; }
+body:not(.theme-light) #screen-subjects .hub-card[data-subject="chemistry"] { --accent: #79dfc6; --tint: #21483f; }
+body:not(.theme-light) #screen-subjects .hub-track { background: #35445a; }
+body:not(.theme-light) #screen-subjects .hub-action { border-color: #35445a; }
+body:not(.theme-light) #screen-subjects .pyq-banner { background: #1d2b41; }
+body:not(.theme-light) #screen-subjects .pyq-banner-cta { color: #9abbff; border-color: #455b7d; }
+#mobileNavBackdrop { display: none; }
+body.theme-light { background: #f3f6fb; }
+body.has-sidebar .dashboard-row #screen-home { width: 100%; min-width: 0; }
+body.theme-light #screen-home .title-wrap { text-align: left; }
+body.theme-light #screen-home .title-wrap h2,
+body.theme-light #screen-home .home-stats-row .stat .num,
+body.theme-light #screen-home .resume-hero-body h3 {
+  color: #17243b !important; background: none !important;
+  -webkit-text-fill-color: currentColor !important; text-shadow: none;
+  font-family: 'Public Sans',system-ui,sans-serif;
+}
+body.theme-light #screen-home .home-stats-row .stat,
+body.theme-light #screen-home .resume-hero {
+  background: #fff !important; border: 1px solid #dce3ef !important;
+  box-shadow: 0 3px 12px rgba(23,36,59,.06) !important;
+}
+body.theme-light #screen-home .home-stats-row .stat .lbl { color: #52627a; }
+@media (max-width: 950px) {
+  body.mobile-nav-open #mobileNavBackdrop { display: block; position: fixed; inset: 0; z-index: 4980; background: rgba(10,18,32,.55); }
+  body.mobile-nav-open #sidebarNav { z-index: 4990; }
+}
+
+@media (max-width: 950px) {
+  body:has(#screen-subjects.active) .topbar {
+    display: flex; flex-wrap: nowrap; align-items: center; gap: 10px;
+    padding: 10px 12px; margin-bottom: 14px; border-radius: 14px;
+    background: #fff !important; border: 1px solid #dce3ef !important;
+    box-shadow: 0 2px 8px rgba(23,36,59,.05) !important;
+  }
+  body:has(#screen-subjects.active) .topbar .stats { display: none; }
+  body:has(#screen-subjects.active) .topbar .brand-text h1 {
+    color: #17243b; font: 700 1rem/1.3 'Public Sans',system-ui,sans-serif !important;
+    white-space: nowrap; letter-spacing: 0;
+  }
+  body:has(#screen-subjects.active) .topbar .brand { min-width: 0; flex: 1; gap: 7px; }
+  body:has(#screen-subjects.active) .topbar .brand-text p { font-size: .6rem; color: #52627a; letter-spacing: .02em; }
+  #themeToggleBtn { position: fixed; left: auto; right: 12px; bottom: 12px; z-index: 4990; }
+  body.mobile-nav-open #themeToggleBtn { display: none; }
+  body:not(.theme-light):has(#screen-subjects.active) .topbar { background: #1d2b41 !important; border-color: #33435b !important; }
+  body:not(.theme-light):has(#screen-subjects.active) .topbar .brand-text h1 { color: #edf3ff; }
+}
+</style>
+<link rel="stylesheet" href="/expedition-hub.css">
+<script defer src="/expedition-hub.js"></script>
 </head>
 <body>
 <div class="install-nudge" id="installNudge" role="dialog" aria-label="Install Expedition 11">
@@ -2119,7 +2292,7 @@ body.theme-light .title-wrap h2 {
 
 <div class="focus-mode-banner" id="focusModeBanner">🔒 FOCUS MODE ACTIVE — <span class="fmb-time" id="focusModeBannerTime">25:00</span> remaining. Stay in it.</div>
 
-<div class="dev-banner" role="status" aria-label="Development notice">
+<div class="dev-banner" hidden aria-hidden="true">
   <div class="dev-banner-track">
     <span>⚠️ This platform is still under active development — you may run into the occasional bug or hiccup. Thanks so much for your patience, and please use the "Report Issue" button if you spot anything odd! ⚠️</span>
     <span>⚠️ This platform is still under active development — you may run into the occasional bug or hiccup. Thanks so much for your patience, and please use the "Report Issue" button if you spot anything odd! ⚠️</span>
@@ -2174,28 +2347,28 @@ body.theme-light .title-wrap h2 {
 <div id="mobileNavBackdrop" onclick="closeMobileNav()"></div>
 <div id="sidebarNav">
   <div class="sb-brand"><div class="sb-logo">11</div><span>Expedition</span></div>
-  <div class="sb-item active" data-sb="home" onclick="sbNav('home')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5 8 3l6 5.5"/><path d="M3.5 7.5V13h9V7.5"/><path d="M6.5 13V9.5h3V13"/></svg></span><span class="sb-label">Home</span></div>
-  <div class="sb-item" data-sb="subjects" onclick="sbNav('subjects')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5c1.5-.8 3.3-.8 5.5 0v9c-2.2-.8-4-.8-5.5 0v-9Z"/><path d="M13.5 3.5c-1.5-.8-3.3-.8-5.5 0v9c2.2-.8 4-.8 5.5 0v-9Z"/></svg></span><span class="sb-label">Subjects</span></div>
-  <div class="sb-item" data-sb="mocks" onclick="sbNav('mocks')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h8v3.2c0 2-1.8 3.6-4 3.6s-4-1.6-4-3.6V2.5Z"/><path d="M4 3.5H2.3C2.3 5 3 5.9 4 6.1"/><path d="M12 3.5h1.7c0 1.5-.7 2.4-1.7 2.6"/><path d="M8 9.3V12"/><path d="M5.3 13.5h5.4"/><path d="M6.2 13.5c-.2-.9-.1-1.5.4-2h2.8c.5.5.6 1.1.4 2"/></svg></span><span class="sb-label">JEE mocks</span></div>
-  <div class="sb-item" data-sb="formulas" onclick="sbNav('formulas')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12.5 12.5 2.5"/><path d="M2.5 2.5h4M2.5 2.5v4"/><path d="M9 12.5h4.5"/></svg></span><span class="sb-label">Formulas</span></div>
-  <div class="sb-item" data-sb="notes" onclick="sbNav('notes')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2" width="10" height="12" rx="0.6"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg></span><span class="sb-label">Notes</span></div>
-  <div class="sb-item" data-sb="focus" onclick="sbNav('focus')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2.2 1.3"/></svg></span><span class="sb-label">Focus</span></div>
-  <div class="sb-item" data-sb="badges" onclick="sbNav('badges')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="6" r="3.5"/><path d="M6 9.2 5 14l3-1.6 3 1.6-1-4.8"/></svg></span><span class="sb-label">Badges</span></div>
-  <div class="sb-item" data-sb="resolutions" onclick="sbNav('resolutions')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.3"/><path d="M8 2.5v1.4M8 12.1v1.4M13.5 8h-1.4M3.9 8H2.5"/></svg></span><span class="sb-label">Resolutions</span></div>
-  <div class="sb-item" data-sb="leaderboard" onclick="sbNav('leaderboard')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 13V8.5M8 13V3M12.5 13V6.5"/></svg></span><span class="sb-label">Leaderboard</span></div>
-  <div class="sb-item" data-sb="invite" onclick="sbNav('invite')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 8 12-5.5-4 11-2.7-4.3L2 8Z"/><path d="m7.3 9.2 2.7-3.7"/></svg></span><span class="sb-label">Invite friends</span></div>
-  <div class="sb-item" data-sb="backup" onclick="sbNav('backup')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="0.6"/><path d="M5 2.5v3h6v-3"/><path d="M5.5 9h5"/></svg></span><span class="sb-label">Backup</span></div>
-  <div class="sb-item" data-sb="analytics" onclick="sbNav('analytics')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12V7M6 12V4M10 12V9M14 12V5"/></svg></span><span class="sb-label">Analytics</span></div>
-  <div class="sb-item" data-sb="flashcards" onclick="sbNav('flashcards')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="12" height="9" rx="1"/><path d="M5 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M8 8v2M7 9h2"/></svg></span><span class="sb-label">Flashcards</span></div>
-  <div class="sb-item" data-sb="timedquiz" onclick="sbNav('timedquiz')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="5.5"/><path d="M8 6.5v3l2 1.2"/><path d="M6 1.5h4"/></svg></span><span class="sb-label">Quick Quiz</span></div>
-  <div class="sb-item" data-sb="ocrscan" onclick="sbNav('ocrscan')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><path d="M9 11.5h4M11 9.5v4"/></svg></span><span class="sb-label">Scan Q</span></div>
-  <div class="sb-item" data-sb="doubtsolver" onclick="sbNav('doubtsolver')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 2.5h11v8.5H9l-3 2.5v-2.5H2.5z"/><path d="M5.5 6.5h5M5.5 8.5h3"/></svg></span><span class="sb-label">AI Tutor</span></div>
-  <div class="sb-item" data-sb="studyplan" onclick="sbNav('studyplan')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="0.6"/><path d="M5 2.5V1M11 2.5V1M2 6h12"/><path d="M5.5 9l1.5 1.5 3-3"/></svg></span><span class="sb-label">Study Plan</span></div>
-  <div class="sb-item" data-sb="parentdash" onclick="sbNav('parentdash')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5c.5-2.5 2.3-3.8 4.5-3.8"/><path d="M11 9.5l1.5 1.5 3-3"/></svg></span><span class="sb-label">Share View</span></div>
-  <div class="sb-item" onclick="openSwitchPlayerModal()"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.3" r="2.3"/><path d="M3.5 13.5c.6-2.6 2.3-4 4.5-4s3.9 1.4 4.5 4"/></svg></span><span class="sb-label">Switch player</span></div>
-  <div class="sb-item" id="switchClassItem" onclick="switchClass()" title="Switch between Class 11 and Class 12 content"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h8M4 5.5 6 3.5M4 5.5 6 7.5"/><path d="M12 10.5H4M12 10.5 10 8.5M12 10.5 10 12.5"/></svg></span><span class="sb-label" id="switchClassLabel">Switch to Class 12</span></div>
-  <div class="sb-item" onclick="openResetModal()"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.5v2.3h-2.3"/></svg></span><span class="sb-label">Reset progress</span></div>
-  <div id="sidebarCollapseBtn" onclick="handleSidebarCollapseBtnClick()" title="Collapse sidebar"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 6 8l4 5"/></svg></span><span class="sb-label">Collapse</span></div>
+  <button type="button" class="sb-item active" data-sb="home" onclick="sbNav('home')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5 8 3l6 5.5"/><path d="M3.5 7.5V13h9V7.5"/><path d="M6.5 13V9.5h3V13"/></svg></span><span class="sb-label">Home</span></button>
+  <button type="button" class="sb-item" data-sb="subjects" onclick="sbNav('subjects')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5c1.5-.8 3.3-.8 5.5 0v9c-2.2-.8-4-.8-5.5 0v-9Z"/><path d="M13.5 3.5c-1.5-.8-3.3-.8-5.5 0v9c2.2-.8 4-.8 5.5 0v-9Z"/></svg></span><span class="sb-label">Subjects</span></button>
+  <button type="button" class="sb-item" data-sb="mocks" onclick="sbNav('mocks')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h8v3.2c0 2-1.8 3.6-4 3.6s-4-1.6-4-3.6V2.5Z"/><path d="M4 3.5H2.3C2.3 5 3 5.9 4 6.1"/><path d="M12 3.5h1.7c0 1.5-.7 2.4-1.7 2.6"/><path d="M8 9.3V12"/><path d="M5.3 13.5h5.4"/><path d="M6.2 13.5c-.2-.9-.1-1.5.4-2h2.8c.5.5.6 1.1.4 2"/></svg></span><span class="sb-label">JEE mocks</span></button>
+  <button type="button" class="sb-item" data-sb="formulas" onclick="sbNav('formulas')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12.5 12.5 2.5"/><path d="M2.5 2.5h4M2.5 2.5v4"/><path d="M9 12.5h4.5"/></svg></span><span class="sb-label">Formulas</span></button>
+  <button type="button" class="sb-item" data-sb="notes" onclick="sbNav('notes')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2" width="10" height="12" rx="0.6"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></svg></span><span class="sb-label">Notes</span></button>
+  <button type="button" class="sb-item" data-sb="focus" onclick="sbNav('focus')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2.2 1.3"/></svg></span><span class="sb-label">Focus</span></button>
+  <button type="button" class="sb-item" data-sb="badges" onclick="sbNav('badges')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="6" r="3.5"/><path d="M6 9.2 5 14l3-1.6 3 1.6-1-4.8"/></svg></span><span class="sb-label">Badges</span></button>
+  <button type="button" class="sb-item" data-sb="resolutions" onclick="sbNav('resolutions')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.3"/><path d="M8 2.5v1.4M8 12.1v1.4M13.5 8h-1.4M3.9 8H2.5"/></svg></span><span class="sb-label">Resolutions</span></button>
+  <button type="button" class="sb-item" data-sb="leaderboard" onclick="sbNav('leaderboard')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 13V8.5M8 13V3M12.5 13V6.5"/></svg></span><span class="sb-label">Leaderboard</span></button>
+  <button type="button" class="sb-item" data-sb="invite" onclick="sbNav('invite')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 8 12-5.5-4 11-2.7-4.3L2 8Z"/><path d="m7.3 9.2 2.7-3.7"/></svg></span><span class="sb-label">Invite friends</span></button>
+  <button type="button" class="sb-item" data-sb="backup" onclick="sbNav('backup')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="0.6"/><path d="M5 2.5v3h6v-3"/><path d="M5.5 9h5"/></svg></span><span class="sb-label">Backup</span></button>
+  <button type="button" class="sb-item" data-sb="analytics" onclick="sbNav('analytics')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12V7M6 12V4M10 12V9M14 12V5"/></svg></span><span class="sb-label">Analytics</span></button>
+  <button type="button" class="sb-item" data-sb="flashcards" onclick="sbNav('flashcards')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="12" height="9" rx="1"/><path d="M5 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><path d="M8 8v2M7 9h2"/></svg></span><span class="sb-label">Flashcards</span></button>
+  <button type="button" class="sb-item" data-sb="timedquiz" onclick="sbNav('timedquiz')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="5.5"/><path d="M8 6.5v3l2 1.2"/><path d="M6 1.5h4"/></svg></span><span class="sb-label">Quick Quiz</span></button>
+  <button type="button" class="sb-item" data-sb="ocrscan" onclick="sbNav('ocrscan')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><path d="M9 11.5h4M11 9.5v4"/></svg></span><span class="sb-label">Scan Q</span></button>
+  <button type="button" class="sb-item" data-sb="doubtsolver" onclick="sbNav('doubtsolver')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 2.5h11v8.5H9l-3 2.5v-2.5H2.5z"/><path d="M5.5 6.5h5M5.5 8.5h3"/></svg></span><span class="sb-label">AI Tutor</span></button>
+  <button type="button" class="sb-item" data-sb="studyplan" onclick="sbNav('studyplan')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="0.6"/><path d="M5 2.5V1M11 2.5V1M2 6h12"/><path d="M5.5 9l1.5 1.5 3-3"/></svg></span><span class="sb-label">Study Plan</span></button>
+  <button type="button" class="sb-item" data-sb="parentdash" onclick="sbNav('parentdash')"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 13.5c.5-2.5 2.3-3.8 4.5-3.8"/><path d="M11 9.5l1.5 1.5 3-3"/></svg></span><span class="sb-label">Share View</span></button>
+  <button type="button" class="sb-item" onclick="openSwitchPlayerModal()"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5.3" r="2.3"/><path d="M3.5 13.5c.6-2.6 2.3-4 4.5-4s3.9 1.4 4.5 4"/></svg></span><span class="sb-label">Switch player</span></button>
+  <button type="button" class="sb-item" id="switchClassItem" onclick="switchClass()" title="Switch between Class 11 and Class 12 content"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h8M4 5.5 6 3.5M4 5.5 6 7.5"/><path d="M12 10.5H4M12 10.5 10 8.5M12 10.5 10 12.5"/></svg></span><span class="sb-label" id="switchClassLabel">Switch to Class 12</span></button>
+  <button type="button" class="sb-item" onclick="openResetModal()"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.5v2.3h-2.3"/></svg></span><span class="sb-label">Reset progress</span></button>
+  <button type="button" id="sidebarCollapseBtn" onclick="handleSidebarCollapseBtnClick()" title="Collapse sidebar"><span class="sb-icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 6 8l4 5"/></svg></span><span class="sb-label">Collapse</span></button>
 </div>
 <script>
 document.body.classList.add('has-sidebar');
@@ -2208,6 +2381,11 @@ function handleSidebarCollapseBtnClick() {
   toggleSidebarCollapse();
 }
 function openMobileNav() {
+  let backdrop = document.getElementById('mobileNavBackdrop');
+  if (!backdrop) {
+    backdrop = document.createElement('div'); backdrop.id = 'mobileNavBackdrop';
+    backdrop.addEventListener('click', closeMobileNav); document.body.appendChild(backdrop);
+  }
   document.body.classList.add('mobile-nav-open');
   const lbl = document.querySelector('#sidebarCollapseBtn .sb-label');
   if (lbl) lbl.textContent = 'Close menu';
@@ -2220,6 +2398,7 @@ function closeMobileNav() {
 }
 window.openMobileNav = openMobileNav;
 window.closeMobileNav = closeMobileNav;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('mobile-nav-open')) closeMobileNav(); });
 // If the window is resized/rotated past the desktop breakpoint while the
 // drawer happens to be open, drop the mobile-only state so it doesn't
 // linger as a stale class once the real sidebar takes over.
@@ -2263,7 +2442,10 @@ function sbAppMarginLeft(collapsed) {
   });
 })();
 function sbNav(which) {
-  document.querySelectorAll('#sidebarNav .sb-item').forEach(function(el){ el.classList.toggle('active', el.dataset.sb === which); });
+  // Tool dialogs leave the current page selected in the navigation.
+  if (['home', 'subjects', 'mocks'].includes(which)) {
+    document.querySelectorAll('#sidebarNav .sb-item').forEach(function(el){ el.classList.toggle('active', el.dataset.sb === which); });
+  }
   // On mobile, the drawer should close the moment a destination is picked —
   // otherwise the student taps a menu item and the drawer just sits open
   // behind whatever screen/modal opened, which reads as broken.
@@ -2321,9 +2503,9 @@ function sbNav(which) {
 <div class="screen-flash" id="screenFlash"></div>
 <div class="app" id="mainApp" style="display:none;">
   <div class="topbar">
-    <div class="mobile-nav-toggle" onclick="openMobileNav()" title="Open menu" aria-label="Open navigation menu">
+    <button type="button" class="mobile-nav-toggle" onclick="openMobileNav()" title="Open menu" aria-label="Open navigation menu">
       <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg>
-    </div>
+    </button>
     <div class="brand">
       <div class="brand-text">
         <h1 id="appTitleText">Expedition Hub</h1>
@@ -2524,21 +2706,26 @@ function sbNav(which) {
           <button class="btn primary" style="padding:6px 14px; font-size:0.75rem;" onclick="dismissFreshSessionBanner(); openBackupPopup();">Restore my progress</button>
         </div>
       </div>
-      <div class="title-wrap">
-        <h2>Choose Your Discipline</h2>
-        <p>Pick a subject to begin your expedition.</p>
+      <header class="subject-hero">
+        <span class="hub-eyebrow" id="subjectClassLabel">Class 11 · Curriculum</span>
+        <h2>Subjects</h2>
+        <p>Explore chapters, practice at your pace, and track your progress across the sciences.</p>
+      </header>
+      <div class="hub-section-heading">
+        <h3>Explore the curriculum</h3>
+        <p>Choose a subject to view its chapters and levels.</p>
       </div>
       <div class="grid-container" id="subjectGrid"></div>
 
       <div class="pyq-section-title">
         <div>
-          <h3>📚 Previous Year Questions</h3>
+          <h3>Previous year questions</h3>
           <p>Pick a subject to see which years we've got covered.</p>
         </div>
       </div>
       <div class="grid-container" id="pyqSubjectGrid"></div>
 
-      <div class="pyq-banner pyq-mixed-banner" onclick="openPyqMixedModal()">
+      <button type="button" class="pyq-banner pyq-mixed-banner" onclick="openPyqMixedModal()">
         <div class="pyq-banner-left">
           <div class="pyq-banner-icon">🌐</div>
           <div>
@@ -2546,8 +2733,8 @@ function sbNav(which) {
             <p>Pick a year for Math, Physics &amp; Chemistry and practice them together</p>
           </div>
         </div>
-        <div class="pyq-banner-cta" id="pyqMixedBannerCta">🔒 Checking…</div>
-      </div>
+        <span class="pyq-banner-cta" id="pyqMixedBannerCta">Checking…</span>
+      </button>
     </div>
 
     <div class="side-panels-wrap" style="display:none !important;">
@@ -3392,6 +3579,7 @@ let firestoreReady = false;
     // stable, server-verified uid nobody else can forge or overwrite.
     try {
       firebase.auth().onAuthStateChanged((user) => {
+        window.__authUid = user ? user.uid : null;
         if (user) {
           window.__authUid = user.uid;
           if (window.__resolveAuthReady) { window.__resolveAuthReady(user.uid); window.__resolveAuthReady = null; }
@@ -3404,7 +3592,10 @@ let firestoreReady = false;
       // every visit — the single biggest cause of duplicate leaderboard entries.
       firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL)
         .catch((e) => console.warn('[Explorer] Could not set LOCAL auth persistence (falling back to default):', e))
-        .then(() => firebase.auth().signInAnonymously())
+        .then(() => new Promise((resolve, reject) => {
+          const stop = firebase.auth().onAuthStateChanged(user => { stop(); resolve(user); }, reject);
+        }))
+        .then(user => user || firebase.auth().currentUser || firebase.auth().signInAnonymously())
         .catch((e) => {
           console.warn('[Explorer] Anonymous sign-in failed — writes will be rejected by security rules until this succeeds:', e);
           if (window.__resolveAuthReady) { window.__resolveAuthReady(null); window.__resolveAuthReady = null; }
@@ -3449,7 +3640,7 @@ let firestoreReady = false;
         if (permission !== 'granted') {
           return { ok: false, reason: permission === 'denied' ? 'Notifications are blocked in your browser settings.' : 'Permission was not granted.' };
         }
-        const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+        const registration = await navigator.serviceWorker.register('/sw.js');
         const messaging = firebase.messaging();
         const token = await messaging.getToken({ vapidKey: FCM_VAPID_KEY, serviceWorkerRegistration: registration });
         if (!token) return { ok: false, reason: 'Could not get a notification token — try again.' };
@@ -3636,7 +3827,7 @@ async function linkAccountWithEmail(email, password) {
       } else if (remote) {
         // The real account already has equal/more progress — adopt it.
         state.xp = remoteXp;
-        if (remote.weeklyXp) state.weeklyXp = remoteXp.weeklyXp;
+        if (remote.weeklyXp) state.weeklyXp = remote.weeklyXp;
       }
       state.explorerName = remote?.username || localNameBeforeSwitch;
       saveGame();
@@ -3730,6 +3921,7 @@ async function linkAccountWithGoogle() {
 }
 
 function isAccountLinked() {
+  if (typeof firebase === 'undefined' || !firebase.auth) return false;
   const user = firebase.auth().currentUser;
   return !!(user && user.providerData && user.providerData.length > 0);
 }
@@ -3771,20 +3963,16 @@ function setBackendStatus(status, detail) {
 // know progress/reports on THIS device won't reach anyone else right now.
 function updateSyncBanner(status) {
   let el = document.getElementById('syncWarningBanner');
-  if (status !== 'local') {
-    if (el) el.style.display = 'none';
-    document.body.style.paddingTop = '30px';
-    return;
-  }
   if (!el) {
     el = document.createElement('div');
     el.id = 'syncWarningBanner';
-    el.style.cssText = 'position:fixed; top:30px; left:0; right:0; z-index:4999; background:rgba(231,111,81,0.95); color:#fff; font-family:Public Sans,sans-serif; font-size:0.8rem; font-weight:600; text-align:center; padding:8px 16px; box-shadow:0 4px 12px rgba(0,0,0,0.3);';
-    el.textContent = 'Offline mode — your progress is saved on this device and will sync automatically when the connection returns.';
-    document.body.appendChild(el);
+    el.setAttribute('role', 'status');
+    el.style.cssText = 'display:none;padding:9px 14px;margin:0 0 12px;border-radius:10px;background:#fff1d6;color:#69420b;font:600 13px/1.5 system-ui,sans-serif;';
+    el.textContent = 'Local mode · Progress is saved on this device. Shared features may be unavailable.';
+    const app = document.getElementById('mainApp');
+    if (app) app.prepend(el);
   }
-  el.style.display = 'block';
-  document.body.style.paddingTop = (30 + el.offsetHeight) + 'px';
+  el.style.display = status === 'local' ? 'block' : 'none';
 }
 
 window.DB_Engine = {
@@ -5433,7 +5621,8 @@ function renderResolutionsInbox() {
       const tagClass = isRes ? 'resolved' : 'pending';
       const textStatus = isRes ? 'Resolved' : 'Pending Review';
 
-      const questionDisplay = detailed ? r.questionText : (r.questionText.substring(0, 55) + (r.questionText.length > 55 ? '...' : ''));
+      const questionText = String(r.questionText || '');
+      const questionDisplay = escapeHtml(detailed ? questionText : (questionText.substring(0, 55) + (questionText.length > 55 ? '...' : '')));
       const userAnsText = r.userSelectedText || 'Not answered yet';
       const correctAnsText = r.correctAnswerText || 'Unknown';
 
@@ -5447,7 +5636,7 @@ function renderResolutionsInbox() {
               const isCorrectOpt = idx === r.correctAnswerIdx;
               const color = isCorrectOpt ? 'var(--sea)' : (isUserPick ? 'var(--coral)' : 'var(--parchment-dim)');
               const tag = isCorrectOpt ? ' ✓ correct' : (isUserPick ? ' (selected)' : '');
-              return `<li style="color:${color};">${o}${tag}</li>`;
+              return `<li style="color:${color};">${escapeHtml(o)}${tag}</li>`;
             }).join('')}
           </ul>
         </div>`;
@@ -5455,18 +5644,18 @@ function renderResolutionsInbox() {
 
       row.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-          <span style="font-weight:600; color:var(--brass-light);">${r.category}</span>
+          <span style="font-weight:600; color:var(--brass-light);">${escapeHtml(r.category)}</span>
           <span class="resolution-tag ${tagClass}">${textStatus}</span>
         </div>
-        <div style="color:var(--parchment-dim); font-size:0.7rem; margin-bottom: 3px;">Reported by ${r.studentName === state.explorerName ? (r.studentName + ' (You)') : r.studentName}</div>
+        <div style="color:var(--parchment-dim); font-size:0.7rem; margin-bottom: 3px;">Reported by ${escapeHtml(r.studentName === state.explorerName ? (r.studentName + ' (You)') : r.studentName)}</div>
         <div style="color:var(--parchment-dim); font-size:0.75rem; margin-bottom: 5px;">${questionDisplay}</div>
         ${detailed ? `
-        <div style="font-size:0.75rem; margin-bottom:3px;"><span style="color:var(--parchment-dim);">Your Answer:</span> <strong style="color:var(--coral);">${userAnsText}</strong></div>
-        <div style="font-size:0.75rem; margin-bottom:3px;"><span style="color:var(--parchment-dim);">Correct Answer:</span> <strong style="color:var(--sea);">${correctAnsText}</strong></div>
+        <div style="font-size:0.75rem; margin-bottom:3px;"><span style="color:var(--parchment-dim);">Your Answer:</span> <strong style="color:var(--coral);">${escapeHtml(userAnsText)}</strong></div>
+        <div style="font-size:0.75rem; margin-bottom:3px;"><span style="color:var(--parchment-dim);">Correct Answer:</span> <strong style="color:var(--sea);">${escapeHtml(correctAnsText)}</strong></div>
         ${optionsHtml}
-        <div style="color:var(--parchment-dim); font-size:0.72rem; margin-bottom:5px;"><em>${r.comments || ''}</em></div>
+        <div style="color:var(--parchment-dim); font-size:0.72rem; margin-bottom:5px;"><em>${escapeHtml(r.comments || '')}</em></div>
         ` : ''}
-        ${isRes ? `<div style="margin-top: 6px; padding: 6px; background: rgba(42, 157, 143, 0.1); border-left: 2px solid var(--sea); border-radius: 4px; color: #fff;"><strong>Admin Response:</strong> ${r.reply || "Issue closed."}</div>` : `<div style="font-size:0.7rem; color:var(--coral);">Acknowledged by the system. Checking...</div>`}
+        ${isRes ? `<div style="margin-top: 6px; padding: 6px; background: rgba(42, 157, 143, 0.1); border-left: 2px solid var(--sea); border-radius: 4px; color: #fff;"><strong>Admin Response:</strong> ${escapeHtml(r.reply || "Issue closed.")}</div>` : `<div style="font-size:0.7rem; color:var(--coral);">Acknowledged by the system. Checking...</div>`}
       `;
       target.appendChild(row);
     });
@@ -5568,7 +5757,7 @@ function renderLeaderboard() {
   const rowHtml = (p, idx, dim) => {
     const scoreText = useWeekly ? `${p.weeklyXp || 0} XP` : `${p.xp} XP`;
     const inactiveNote = dim && p.timestamp ? ` <span style="opacity:0.6; font-size:0.7rem;">(inactive ${Math.floor((now - p.timestamp) / 86400000)}d)</span>` : '';
-    return `<div class="widget-row ${p.isUser ? 'user-row' : ''}" style="${dim ? 'opacity:0.65;' : ''}"><div class="rank-user"><span class="rank-num">#${idx + 1}</span><span>${p.username}</span>${badgeIconsHtml(p.badges)}${inactiveNote}</div><span class="score">${scoreText}</span></div>`;
+    return `<div class="widget-row ${p.isUser ? 'user-row' : ''}" style="${dim ? 'opacity:0.65;' : ''}"><div class="rank-user"><span class="rank-num">#${idx + 1}</span><span>${escapeHtml(p.username)}</span>${badgeIconsHtml(p.badges)}${inactiveNote}</div><span class="score">${scoreText}</span></div>`;
   };
 
   const buildRows = (target, skipTop) => {
@@ -5745,7 +5934,7 @@ function setLeaderboardMode(mode) {
 const AudioSys = {
   ctx: null, isInit: false, isPlayingAmbient: false, chimeInt: null, bassInt: null,
   bassOsc: null, bassGain: null, masterGain: null, examLocked: false,
-  muted: (localStorage.getItem('musicMuted') === '1'),
+  muted: (() => { try { return localStorage.getItem('musicMuted') !== '0'; } catch (_) { return true; } })(),
   init() {
     if(this.isInit) return;
     try {
@@ -5761,20 +5950,31 @@ const AudioSys = {
   toggleMute() {
     if (this.examLocked) return; // Music is disabled for JEE mock series — no toggling mid-exam.
     this.muted = !this.muted;
-    localStorage.setItem('musicMuted', this.muted ? '1' : '0');
+    try { localStorage.setItem('musicMuted', this.muted ? '1' : '0'); } catch (_) {}
+    if (this.muted) this.stopAmbient();
     if (this.masterGain) {
+      this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
       this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.15);
     }
+    if (!this.muted && !document.getElementById('screen-game')?.classList.contains('active')) this.startPeacefulAmbient();
     this.updateMuteLabel();
   },
   updateMuteLabel() {
     const el = document.getElementById('musicToggleLabel');
     if (el) el.textContent = this.examLocked ? 'Off' : (this.muted ? 'Off' : 'On');
+    const home = document.getElementById('homeAudioToggle');
+    if (home) {
+      home.setAttribute('aria-pressed', String(this.muted || this.examLocked));
+      home.disabled = this.examLocked;
+      const label = home.querySelector('.audio-label');
+      if (label) label.textContent = this.muted || this.examLocked ? 'Audio off' : 'Audio on';
+    }
   },
   // Forcibly silences music and locks the toggle button for the duration of a
   // JEE mock exam — mocks should be distraction-free and not user-adjustable.
   disableForExam() {
     this.examLocked = true;
+    this.stopAmbient();
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
     }
@@ -5797,12 +5997,13 @@ const AudioSys = {
   // re-suspend it after inactivity). Call this before scheduling any sound so playback
   // actually reaches the speakers instead of silently doing nothing.
   ensureRunning() {
+    if (this.muted || this.examLocked) return;
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
   },
   startPeacefulAmbient() {
-    if(!this.ctx || this.isPlayingAmbient) return;
+    if(!this.ctx || this.isPlayingAmbient || this.muted || this.examLocked) return;
     this.ensureRunning();
     this.isPlayingAmbient = true;
     // Layer 1: soft sustained pad chords (D Dorian: Dm9 -> Cadd9 -> Bbmaj7 -> Am9), each held ~6.4s.
@@ -5857,7 +6058,7 @@ const AudioSys = {
     clearInterval(this.bassInt);
   },
   playPad(freq, dur, maxVol) {
-    if(!this.ctx) return;
+    if(!this.ctx || this.muted || this.examLocked) return;
     this.ensureRunning();
     const osc = this.ctx.createOscillator(), gain = this.ctx.createGain(), filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass'; filter.frequency.value = 800;
@@ -5869,7 +6070,7 @@ const AudioSys = {
     osc.start(); osc.stop(this.ctx.currentTime + dur);
   },
   playShort(f, type, dur, vol) {
-    if(!this.ctx) return;
+    if(!this.ctx || this.muted || this.examLocked) return;
     this.ensureRunning();
     let osc = this.ctx.createOscillator(), g = this.ctx.createGain();
     osc.type = type; osc.frequency.setValueAtTime(f, this.ctx.currentTime);
@@ -6693,7 +6894,7 @@ const Factory = {
         else if (subjId === 'mixed') {
           let subs = ['math', 'physics', 'chemistry'];
           let subRand = subs[rnd(0, 2)];
-          let chapRand = DATA.find(d => d.id === subRand).chapters[rnd(0, DATA.find(d => d.id === subRand).chapters.length-1)].id;
+          let chapRand = getActiveData().find(d => d.id === subRand).chapters[rnd(0, getActiveData().find(d => d.id === subRand).chapters.length-1)].id;
           if(subRand === 'math') qRaw = this.math(chapRand, mult, variant);
           else if(subRand === 'physics') qRaw = this.physics(chapRand, mult, variant);
           else qRaw = this.chem(chapRand, mult, variant);
@@ -6811,64 +7012,56 @@ let _navBaseSet = false;
 let _restoringHistory = false;
 
 function showScreen(id, navOpts) {
+  const el = document.getElementById(id);
+  if (!el || !el.classList.contains('screen')) return;
   navOpts = navOpts || {};
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  const el = document.getElementById(id);
-  if (el) el.classList.add('active');
+  el.classList.add('active');
+  const navKey = id === 'screen-home' ? 'home' : id === 'screen-jeearena' ? 'mocks' : 'subjects';
+  document.querySelectorAll('#sidebarNav .sb-item').forEach(item => {
+    item.classList.toggle('active', item.dataset.sb === navKey);
+    if (item.dataset.sb === navKey) item.setAttribute('aria-current','page');
+    else item.removeAttribute('aria-current');
+  });
   window.scrollTo(0,0);
-
-  if (navOpts.skipHistory) return; // called from the popstate handler itself — don't re-push
-
+  if (navOpts.skipHistory) return;
+  const entry = { explorerScreen: id, standard: state.standard,
+    subject: state.curSubj && state.curSubj.id, chapter: state.curChap && state.curChap.id };
   try {
-    if (!_navBaseSet) {
-      // First screen shown after the app starts: replace, so a single back
-      // press from here returns to wherever the browser was before the app
-      // opened, rather than adding a redundant extra history entry.
+    const same = history.state && JSON.stringify(history.state) === JSON.stringify(entry);
+    if (!_navBaseSet || navOpts.replaceHistory || same) {
       _navBaseSet = true;
-      history.replaceState({ explorerScreen: id }, '', '#' + id);
-    } else {
-      history.pushState({ explorerScreen: id }, '', '#' + id);
-    }
-  } catch (e) { /* history API unavailable — degrade silently, no crash */ }
+      history.replaceState(entry, '', '#' + id);
+    } else history.pushState(entry, '', '#' + id);
+  } catch (_) {}
 }
 
-window.addEventListener('popstate', function (e) {
-  // If the app hasn't started yet (still on the name-entry intro screen),
-  // let the browser's normal back behavior happen.
-  const mainAppEl = document.getElementById('mainApp');
-  if (!mainAppEl || mainAppEl.style.display === 'none') return;
-
-  const target = (e.state && e.state.explorerScreen) ? e.state.explorerScreen : 'screen-subjects';
-
-  // Leaving the game screen needs the same cleanup abortGame() does
-  // (stop the exam timer, resume peaceful ambient music) or the timer
-  // interval and combat music would keep running in the background.
-  const gameEl = document.getElementById('screen-game');
-  const leavingGame = gameEl && gameEl.classList.contains('active') && target !== 'screen-game';
-  if (leavingGame) {
+window.addEventListener('popstate', function(e) {
+  const app = document.getElementById('mainApp');
+  if (!app || app.style.display === 'none') return;
+  const entry = e.state || {};
+  let target = entry.explorerScreen || location.hash.slice(1) || 'screen-subjects';
+  if (document.getElementById('screen-game').classList.contains('active') && target !== 'screen-game') {
     revertUncommittedLevelXp();
     clearInterval(timerInt);
     AudioSys.startPeacefulAmbient();
   }
-
-  _restoringHistory = true;
-  // Route through the real loader for whichever screen we're restoring, so
-  // its content (chapter grid, level grid, titles, breadcrumbs) actually
-  // gets (re)populated — a bare showScreen() only toggles visibility and
-  // would leave the screen blank if its data was never rendered for the
-  // current subject/chapter (this is the same class of bug as the
-  // "Chapters" back-button issue, but reachable via the browser/hardware
-  // back button from anywhere in the app).
-  if (target === 'screen-subjects') {
-    goToSubjects({ skipHistory: true });
-  } else if (target === 'screen-chapters' && state.curSubj) {
-    loadChapters({ skipHistory: true });
-  } else if (target === 'screen-levels' && state.curChap) {
-    loadLevels({ skipHistory: true });
-  } else {
-    showScreen(target, { skipHistory: true });
+  if (entry.standard === '11' || entry.standard === '12') {
+    state.standard = entry.standard;
+    updateClassSwitchUI();
   }
-  _restoringHistory = false;
+  const sub = getActiveData().find(x => x.id === entry.subject);
+  const chap = sub && sub.chapters.find(x => x.id === entry.chapter);
+  if ((target === 'screen-chapters' || target === 'screen-levels') && sub) {
+    state.curSubj = sub;
+    setBodyThemeClass(sub.theme);
+    if (target === 'screen-levels' && chap) {
+      state.curChap = chap;
+      loadLevels({ skipHistory: true });
+    } else loadChapters({ skipHistory: true });
+  } else if (target === 'screen-home') renderHomeScreen({ skipHistory: true });
+  else if (target === 'screen-jeearena') renderJeeArenaScreen({ skipHistory: true });
+  else goToSubjects({ skipHistory: true });
 });
 
 /* ================= BADGES ================= */
@@ -7536,7 +7729,7 @@ function parseIncomingChallenge() {
     const score = params.get('score');
     const from = params.get('from');
     if (!chapId || !subjId) return;
-    const subj = DATA.find(s => s.id === subjId);
+    const subj = getActiveData().find(s => s.id === subjId);
     const chap = subj && subj.chapters.find(c => c.id === chapId);
     if (!subj || !chap) return; // unrecognized ids — ignore rather than break
     window._incomingChallenge = { subj, chap, score: Number(score) || 0, from: from || 'A friend' };
@@ -7878,16 +8071,16 @@ const _pyqPageCache = new Map(); // `${subjectId}_${year}` -> { pages, questions
 
 async function fetchPyqAvailability() {
   if (pyqAvailability) return pyqAvailability;
+  if (!firestoreReady || !firestoreDb) return {};
   if (pyqAvailabilityPromise) return pyqAvailabilityPromise;
   pyqAvailabilityPromise = (async () => {
-    if (!firestoreReady || !firestoreDb) { pyqAvailability = {}; return pyqAvailability; }
     try {
       const docSnap = await firestoreDb.collection('pyqBank').doc('_availability').get();
       pyqAvailability = docSnap.exists ? (docSnap.data() || {}) : {};
     } catch (err) {
       console.warn('[PYQ] availability fetch failed (check Firestore Rules for "pyqBank"):', err);
-      pyqAvailability = {};
-    }
+      return {};
+    } finally { pyqAvailabilityPromise = null; }
     return pyqAvailability;
   })();
   return pyqAvailabilityPromise;
@@ -7913,12 +8106,12 @@ async function renderPyqSubjectGrid() {
   const grid = document.getElementById('pyqSubjectGrid');
   if (!grid) return;
   grid.innerHTML = PYQ_SUBJECTS.map(subj => `
-    <div class="card-item pyq-card" data-subj="${subj.id}">
+    <button type="button" class="card-item hub-card pyq-card" data-subject="${subj.id}" data-subj="${subj.id}">
       <div class="pyq-lock-badge" id="pyqLockBadge-${subj.id}">🔒 Locked</div>
       <div class="ico">${SUBJECT_ICON_SVG[subj.id] || subj.icon}</div>
       <h3>${subj.name}</h3>
-      <p class="pyq-years-hint" id="pyqYearsHint-${subj.id}">${PYQ_YEARS[0]}–${PYQ_YEARS[PYQ_YEARS.length - 1]} · checking…</p>
-    </div>
+      <p class="pyq-years-hint" id="pyqYearsHint-${subj.id}">Checking available years…</p>
+    </button>
   `).join('');
   grid.querySelectorAll('.pyq-card').forEach(card => {
     const subj = PYQ_SUBJECTS.find(s => s.id === card.dataset.subj);
@@ -7933,10 +8126,10 @@ async function renderPyqSubjectGrid() {
     if (!badge || !hint) return;
     if (years.length) {
       badge.textContent = `✅ ${years.join(', ')} live`;
-      hint.textContent = `${PYQ_YEARS[0]}–${PYQ_YEARS[PYQ_YEARS.length - 1]} · more years coming soon`;
+      hint.textContent = 'Select available years';
     } else {
       badge.textContent = '🔒 Locked';
-      hint.textContent = `${PYQ_YEARS[0]}–${PYQ_YEARS[PYQ_YEARS.length - 1]} · coming soon`;
+      hint.textContent = 'No years currently available';
     }
   });
 
@@ -8134,7 +8327,7 @@ function openPyqViewerLoading(title) {
   document.getElementById('pyqViewerModal').classList.add('show');
 }
 function closePyqViewerModal() {
-  document.getElementById('pyqViewerModal').classList.remove('show', 'pyq-fullscreen');
+  document.getElementById('pyqViewerModal').classList.remove('show', 'pyq-fullscreen', 'jee-practice-session');
   document.getElementById('pyqQuizPalette').style.display = 'none';
   document.getElementById('pyqResetBtn').style.display = 'none';
   pyqQuiz = null;
@@ -8690,8 +8883,12 @@ function startApp() {
   if (sbBrandSpan) sbBrandSpan.textContent = 'Expedition ' + std;
   document.title = 'Expedition ' + std + ' — Class ' + std + ' Math, Physics & Chemistry';
   if (typeof updateClassSwitchUI === 'function') updateClassSwitchUI();
-  goToSubjects();
-  if (typeof renderHomeScreen === 'function') renderHomeScreen({ skipHistory: true });
+  const landing = location.hash.slice(1);
+  goToSubjects({ skipHistory: true });
+  if (landing === 'screen-home' || !landing) renderHomeScreen({ skipHistory: true });
+  else if (landing === 'screen-jeearena') renderJeeArenaScreen({ skipHistory: true });
+  const activeScreen = document.querySelector('.screen.active');
+  if (activeScreen) showScreen(activeScreen.id, { replaceHistory: true });
   // Safety net: abortGame()/levelComplete() already save on their own, but if
   // someone just closes the tab, kills the app, or backgrounds it mid-level
   // (very common on mobile — switching apps, a phone call, locking the
@@ -9506,7 +9703,7 @@ function setBodyThemeClass(themeClass) {
   // layout classes, not per-subject theme classes — they must survive this
   // reset or the sidebar layout and full-screen popups silently break every
   // time a screen re-themes the body (i.e. constantly).
-  const persist = ['focus-active', 'fx-glow-pulse', 'has-sidebar', 'sidebar-collapsed', 'exam-lockdown-active']
+  const persist = ['focus-active', 'fx-glow-pulse', 'has-sidebar', 'sidebar-collapsed', 'exam-lockdown-active', 'theme-light', 'mobile-nav-open']
     .filter(c => document.body.classList.contains(c));
   document.body.className = themeClass || '';
   persist.forEach(c => document.body.classList.add(c));
@@ -9535,7 +9732,7 @@ function renderJeeArenaScreen(navOpts) {
     } else daysEl.textContent = '–';
   }
 
-  const mockChapters = (DATA.find(s => s.id === 'mixed') || {}).chapters || [];
+  const mockChapters = (getActiveData().find(s => s.id === 'mixed') || {}).chapters || [];
   const nextChap = mockChapters.length ? mockChapters[hist.length % mockChapters.length] : null;
   const testNum = hist.length + 1;
   const titleEl = document.getElementById('arenaNextUpTitle');
@@ -9563,7 +9760,7 @@ function renderJeeArenaScreen(navOpts) {
 }
 
 function startNextJeeMock() {
-  const mockSubj = DATA.find(s => s.id === 'mixed');
+  const mockSubj = getActiveData().find(s => s.id === 'mixed');
   const hist = state.mockHistory || [];
   const nextChap = mockSubj && mockSubj.chapters.length ? mockSubj.chapters[hist.length % mockSubj.chapters.length] : null;
   if (!mockSubj || !nextChap) return;
@@ -9580,12 +9777,23 @@ function goToSubjects(navOpts) {
   document.getElementById('appTitleText').textContent = 'Expedition Hub';
   setBodyThemeClass('');
   state.curSubj = null;
+  const classLabel = document.getElementById('subjectClassLabel');
+  if (classLabel) classLabel.textContent = 'Class ' + (state.standard || '11') + ' · Curriculum';
   const grid = document.getElementById('subjectGrid');
   grid.innerHTML = '';
   getActiveData().forEach(sub => {
-    let card = document.createElement('div');
-    card.className = 'card-item';
-    card.innerHTML = `<div class="ico">${SUBJECT_ICON_SVG[sub.id] || sub.icon}</div><h3>${sub.name}</h3><p>${sub.chapters.length} Chapters</p>`;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'card-item hub-card';
+    card.dataset.subject = sub.id;
+    const total = sub.chapters.length * TOTAL_LEVELS;
+    const cleared = sub.chapters.reduce((sum, ch) => sum + Math.min(TOTAL_LEVELS, Math.max(0, ((state.progress[ch.id] || {}).maxUnlocked || 1) - 1)), 0);
+    const pct = total ? Math.round(cleared / total * 100) : 0;
+    card.innerHTML = `<span class="ico" aria-hidden="true">${SUBJECT_ICON_SVG[sub.id] || sub.icon}</span>
+      <h3>${sub.name}</h3><p>${sub.chapters.length} chapters · ${TOTAL_LEVELS} levels each</p>
+      <span class="hub-progress"><span class="hub-progress-label"><span>Levels completed</span><strong>${pct}%</strong></span>
+      <span class="hub-track" style="display:block"><span class="hub-fill" style="display:block;width:${pct}%"></span></span></span>
+      <span class="hub-action">View chapters <span aria-hidden="true">→</span></span>`;
     card.onclick = () => { setBodyThemeClass(sub.theme); state.curSubj = sub; loadChapters(); };
     grid.appendChild(card);
   });
@@ -9604,7 +9812,7 @@ function toggleHomeSubjectExpand(subjId) {
   renderHomeScreen();
 }
 function jumpToChapterFromHome(subjId, chapId) {
-  const sub = DATA.find(d => d.id === subjId);
+  const sub = getActiveData().find(d => d.id === subjId);
   const ch = sub && sub.chapters.find(c => c.id === chapId);
   if (!sub || !ch) return;
   setBodyThemeClass(sub.theme);
@@ -9665,7 +9873,7 @@ function renderBattleScreenBody(html) {
 }
 
 function renderBattleSetup() {
-  const subjectButtons = DATA.filter(s => s.id !== 'mixed').map(s =>
+  const subjectButtons = getActiveData().filter(s => s.id !== 'mixed').map(s =>
     `<button class="btn ghost" style="width:100%; text-align:left; margin-bottom:8px;" onclick="battlePickSubject('${s.id}')">${s.name}</button>`
   ).join('');
   renderBattleScreenBody(`
@@ -9687,7 +9895,7 @@ function renderBattleSetup() {
 }
 
 function battlePickSubject(subjId) {
-  const subj = DATA.find(s => s.id === subjId);
+  const subj = getActiveData().find(s => s.id === subjId);
   if (!subj) return;
   const chapButtons = subj.chapters.map(ch =>
     `<button class="btn ghost" style="width:100%; text-align:left; margin-bottom:6px;" onclick="battlePickChapter('${subjId}','${ch.id}')">${ch.name}</button>`
@@ -9728,7 +9936,7 @@ function battlePickSize(subjId, chapId, maxPlayers) {
 }
 
 async function createBattleRoom(subjId, chapId, maxPlayers, qCount) {
-  const subj = DATA.find(s => s.id === subjId);
+  const subj = getActiveData().find(s => s.id === subjId);
   const chap = subj && subj.chapters.find(c => c.id === chapId);
   if (!subj || !chap) return;
   // Clamp defensively regardless of caller — 2 is the minimum a "battle"
@@ -10030,6 +10238,7 @@ function renderHomeScreen(navOpts) {
   renderRevisionQueuePanel();
   updateSquadPanelStatus();
   showScreen('screen-home', navOpts);
+  if (window.refreshJeeHub) window.refreshJeeHub();
 }
 
 function loadChapters(navOpts) {
@@ -10046,7 +10255,8 @@ function loadChapters(navOpts) {
     const cleared = Math.max(0, (prog.maxUnlocked || 1) - 1); // levels finished
     const pct = Math.round((cleared / TOTAL_LEVELS) * 100);
     const starTotal = Object.values(stars).reduce((a,b)=>a+(b||0),0);
-    let card = document.createElement('div');
+    const card = document.createElement('button');
+    card.type = 'button';
     card.className = 'card-item';
     card.onclick = () => { state.curChap = ch; loadLevels(); };
     card.innerHTML = `
@@ -12640,7 +12850,7 @@ function toggleLightTheme() {
 // Restore theme preference on load
 (function applyThemePref() {
   try {
-    if (localStorage.getItem('expedition11_lightTheme') === '1') {
+    if (localStorage.getItem('expedition11_lightTheme') !== '0') {
       document.body.classList.add('theme-light');
       const btn = document.getElementById('themeToggleBtn');
       if (btn) btn.textContent = '🌙 Dark';
@@ -12979,8 +13189,9 @@ let tcqState = null; // { questions, idx, correct, answered, timerInt, totalSecs
 function openTimedQuizSetup() {
   // Populate subject select
   const subjSel = document.getElementById('tcqSubjSelect');
-  if (subjSel && subjSel.options.length === 0) {
-    DATA.filter(s => s.id !== 'mixed').forEach(s => {
+  if (subjSel) {
+    subjSel.innerHTML = '';
+    getActiveData().filter(s => s.id !== 'mixed').forEach(s => {
       const opt = document.createElement('option');
       opt.value = s.id;
       opt.textContent = s.name;
@@ -12999,7 +13210,7 @@ function populateTcqChapters() {
   const subjSel = document.getElementById('tcqSubjSelect');
   const chapSel = document.getElementById('tcqChapSelect');
   if (!subjSel || !chapSel) return;
-  const sub = DATA.find(s => s.id === subjSel.value);
+  const sub = getActiveData().find(s => s.id === subjSel.value);
   chapSel.innerHTML = '';
   if (!sub) return;
   sub.chapters.forEach(ch => {
@@ -13014,7 +13225,7 @@ async function startTimedChapterQuiz() {
   const chapId = document.getElementById('tcqChapSelect').value;
   const qCount = parseInt(document.getElementById('tcqQCount').value, 10);
   const timeMins = parseInt(document.getElementById('tcqTimeMins').value, 10);
-  const subj = DATA.find(s => s.id === subjId);
+  const subj = getActiveData().find(s => s.id === subjId);
   const chap = subj && subj.chapters.find(c => c.id === chapId);
   if (!subj || !chap) return;
 
@@ -13346,7 +13557,7 @@ function openStudyPlan() {
 
   // Subject pills with colour dots
   const pillsEl = document.getElementById('studyPlanSubjPills');
-  DATA.filter(s => s.id !== 'mixed').forEach(s => {
+  getActiveData().filter(s => s.id !== 'mixed').forEach(s => {
     const btn = document.createElement('button');
     btn.className = 'pyq-chip active';
     btn.dataset.subjId = s.id;
@@ -13402,7 +13613,7 @@ async function generateStudyPlan(btn) {
   // Collect chapters
   const chapList = [];
   selectedSubjs.forEach(subjId => {
-    const subj = DATA.find(s => s.id === subjId);
+    const subj = getActiveData().find(s => s.id === subjId);
     if (!subj) return;
     subj.chapters.forEach(ch => {
       const p = state.progress[ch.id];
@@ -14964,7 +15175,7 @@ Generated: ${now.toLocaleString('en-IN')}
 
     <div style="background:var(--glass); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:16px;">
       <div style="font-family:'Space Mono',monospace; font-size:0.68rem; letter-spacing:1px; text-transform:uppercase; color:var(--parchment-dim); margin-bottom:8px;">📧 Weekly Report for Parents/Teachers</div>
-      <textarea readonly rows="6" id="parentReportTA" onclick="this.select()" style="width:100%; resize:none; background:rgba(0,0,0,0.2); border:1px solid var(--line); border-radius:6px; padding:10px; color:var(--parchment); font-family:'Space Mono',monospace; font-size:0.72rem; outline:none; box-sizing:border-box;">${reportText}</textarea>
+      <textarea readonly rows="6" id="parentReportTA" onclick="this.select()" style="width:100%; resize:none; background:rgba(0,0,0,0.2); border:1px solid var(--line); border-radius:6px; padding:10px; color:var(--parchment); font-family:'Space Mono',monospace; font-size:0.72rem; outline:none; box-sizing:border-box;">${escapeHtml(reportText)}</textarea>
       <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
         <button class="btn ghost" style="font-size:0.8rem;" onclick="
           const ta = document.getElementById('parentReportTA');
@@ -14972,12 +15183,12 @@ Generated: ${now.toLocaleString('en-IN')}
         ">📋 Copy Report</button>
         <button class="btn ghost" style="font-size:0.8rem;" onclick="
           const text = document.getElementById('parentReportTA').value;
-          if (navigator.share) navigator.share({title:'${state.explorerName} Progress Report', text}).catch(()=>{});
+          if (navigator.share) navigator.share({title:'Expedition progress report', text}).catch(()=>{});
           else if (typeof openShareTextModal === 'function') openShareTextModal(text);
         ">📤 Share</button>
         <button class="btn ghost" style="font-size:0.8rem;" onclick="
           const text = document.getElementById('parentReportTA').value;
-          const subject = encodeURIComponent('Weekly Progress Report — ${escapeHtml(state.explorerName)}');
+          const subject = encodeURIComponent('Expedition weekly progress report');
           const body = encodeURIComponent(text);
           window.open('mailto:?subject='+subject+'&body='+body);
         ">📧 Email</button>
@@ -15420,7 +15631,40 @@ if ('serviceWorker' in navigator) {
 </script>
 
 <!-- ===== THEME TOGGLE BUTTON ===== -->
-<button id="themeToggleBtn" onclick="toggleLightTheme()" title="Toggle light/dark theme">☀️ Light</button>
+<button id="themeToggleBtn" onclick="toggleLightTheme()" title="Toggle light/dark theme">🌙 Dark</button>
+<script>
+// Keep the appearance control in the mobile header without covering content.
+(function () {
+  const button = document.getElementById('themeToggleBtn');
+  const teacherButton = document.getElementById('reopenRemovedTab');
+  const collapseButton = document.getElementById('sidebarCollapseBtn');
+  if (teacherButton && collapseButton) {
+    teacherButton.classList.add('sb-item');
+    const label = document.getElementById('reopenRemovedTabLabel');
+    if (label) label.classList.add('sb-label');
+    collapseButton.before(teacherButton);
+    teacherButton.addEventListener('click', closeMobileNav);
+  }
+  const home = document.createComment('theme control');
+  button.before(home);
+  const header = document.querySelector('#mainApp .topbar');
+  function placeThemeControl() {
+    if (window.innerWidth < 951 && header) header.appendChild(button);
+    else home.after(button);
+    button.textContent = document.body.classList.contains('theme-light') ? '🌙 Dark' : '☀️ Light';
+  }
+  placeThemeControl();
+  window.addEventListener('resize', placeThemeControl);
+})();
+</script>
+<style>
+@media (max-width: 950px) {
+  #mainApp .topbar #themeToggleBtn {
+    position: static !important; flex-shrink: 0; margin-left: auto;
+    font: 600 .75rem/1.3 system-ui,sans-serif; padding: 8px 10px;
+  }
+}
+</style>
 
 <!-- ===== FLASHCARD MODAL ===== -->
 <div class="modal-backdrop" id="flashcardModal" onclick="if(event.target===this) closeFlashcardModal()">

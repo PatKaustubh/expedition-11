@@ -1,0 +1,288 @@
+/* JEE workspace controls. Uses the existing curriculum, quiz and audio engines. */
+(function () {
+  const icons = {
+    math: '<path d="M4 19 19 4M5 4h6v6M13 14h7M16.5 10.5v7"/>',
+    physics: '<circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>',
+    chemistry: '<path d="M9 3h6M10 3v7L5 19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2l-5-9V3M8 15h8"/>',
+    sound: '<path d="M3 9h4l5-4v14l-5-4H3zM16 9a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 12"/>',
+    arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+    book: '<path d="M3 5c4-1 7 0 9 2 2-2 5-3 9-2v14c-4-1-7 0-9 2-2-2-5-3-9-2zM12 7v14"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'
+  };
+  const icon = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
+  const subjects = [
+    { id: 'math', name: 'Mathematics', detail: 'Algebra, calculus & geometry' },
+    { id: 'physics', name: 'Physics', detail: 'Mechanics, waves & electricity' },
+    { id: 'chemistry', name: 'Chemistry', detail: 'Physical, organic & inorganic' }
+  ];
+  let track = 'main', librarySubject = 'math', libraryMode = 'chapters', query = '', selectedYear = '', requestId = 0;
+  let localBankPromise;
+  function loadLocalBank() {
+    if (!localBankPromise) localBankPromise = fetch('/jee-practice-bank.json')
+      .then(r => { if (!r.ok) throw new Error('Practice bank unavailable'); return r.json(); })
+      .catch(() => { localBankPromise = null; return {}; });
+    return localBankPromise;
+  }
+  try { track = localStorage.getItem('jeeTrack') === 'advanced' ? 'advanced' : 'main'; } catch (_) {}
+  const trackName = () => track === 'advanced' ? 'JEE Advanced' : 'JEE Main';
+  const el = id => document.getElementById(id);
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const art = '<svg class="hub-art" viewBox="0 0 240 200" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-width="1.4"><circle cx="132" cy="94" r="74"/><circle cx="132" cy="94" r="55"/><circle cx="132" cy="94" r="35"/><path d="M41 94h182M132 5v178M66 28l132 132M66 160 198 28"/><path d="m89 116 24-27 18 13 34-42" stroke-width="3"/><circle cx="113" cy="89" r="4" fill="currentColor"/><circle cx="165" cy="60" r="5" fill="currentColor"/></g></svg>';
+
+  function setTrack(value) {
+    track = value === 'advanced' ? 'advanced' : 'main';
+    try { localStorage.setItem('jeeTrack', track); } catch (_) {}
+    refreshJeeHub();
+    if (el('jeeLibraryDialog')?.open) { requestId++; renderLibrary(); }
+  }
+  function switchStandard(value) {
+    if ((state.standard || '11') !== value) switchClass();
+    refreshJeeHub();
+    if (el('jeeLibraryDialog')?.open) renderLibrary();
+  }
+  function trackButtons() {
+    return '<div class="hub-segment" aria-label="Exam track">' +
+      ['main','advanced'].map(t => '<button type="button" data-track="' + t + '" aria-pressed="' + (track === t) + '">' + (t === 'main' ? 'JEE Main' : 'JEE Advanced') + '</button>').join('') + '</div>';
+  }
+  function initHome() {
+    const home = el('screen-home');
+    if (!home || el('jeeHub')) return;
+    const legacy = document.createElement('details');
+    legacy.className = 'hub-legacy';
+    const summary = document.createElement('summary');
+    summary.textContent = 'More tools and activity';
+    legacy.append(summary);
+    while (home.firstChild) legacy.append(home.firstChild);
+    const hub = document.createElement('section');
+    hub.id = 'jeeHub';
+    hub.innerHTML = '<header class="hub-heading"><div><div class="hub-kicker">EXPEDITION / STUDENT WORKSPACE</div><h2>JEE practice hub</h2><p id="hubGreeting">Your study workspace</p></div>' +
+      '<div class="hub-header-actions"><div class="hub-segment" aria-label="Class"><button type="button" data-class="11">Class 11</button><button type="button" data-class="12">Class 12</button></div>' +
+      '<button type="button" id="homeAudioToggle" class="hub-audio" aria-pressed="true">' + icon('sound') + '<span class="audio-label">Audio off</span></button></div></header>' +
+      '<div class="hub-feature-grid"><div class="hub-feature"><div id="hubTrack">' + trackButtons() + '</div>' +
+      '<h3 id="hubFeatureTitle">Practice for JEE Main</h3><p id="hubFeatureDesc">Build accuracy with chapter practice and focused revision.</p>' +
+      '<div class="hub-feature-actions"><button type="button" class="hub-primary" data-hub-action="chapters">Browse chapters ' + icon('arrow') + '</button>' +
+      '<button type="button" class="hub-secondary" data-hub-action="pyqs">Explore PYQs</button></div>' + art + '</div>' +
+      '<aside class="hub-overview"><div class="hub-overview-icon">' + icon('target') + '</div><h3>Preparation overview</h3><p id="hubOverviewText">Your current class progress</p>' +
+      '<div class="hub-metrics"><div><strong id="hubLevels">0</strong><span>Levels cleared</span></div><div><strong id="hubStreak">0</strong><span>Day streak</span></div></div>' +
+      '<button type="button" class="hub-text-btn" data-hub-action="resume">Continue practice ' + icon('arrow') + '</button></aside></div>' +
+      '<div class="hub-section-title"><div><div class="hub-kicker">CURRICULUM</div><h3>Practice by subject</h3><p>Choose a subject to browse chapters and start a set.</p></div>' +
+      '<button type="button" class="hub-outline" data-hub-action="chapters">All chapters ' + icon('arrow') + '</button></div>' +
+      '<div class="hub-subject-grid" id="hubSubjects"></div>' +
+      '<div class="hub-section-title hub-tools-title"><div><div class="hub-kicker">REVISION</div><h3>Study tools</h3></div></div>' +
+      '<div class="hub-tool-grid"><button type="button" data-hub-action="mocks">' + icon('target') + '<span><strong>JEE mock arena</strong><small>Timed tests and attempt history</small></span></button>' +
+      '<button type="button" data-hub-action="mistakes">' + icon('book') + '<span><strong>Mistake bank</strong><small>Review questions you missed</small></span></button>' +
+      '<button type="button" data-hub-action="formulas">' + icon('math') + '<span><strong>Formula sheets</strong><small>Quick revision by subject</small></span></button></div>';
+    home.append(hub, legacy);
+    hub.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.track) return setTrack(button.dataset.track);
+      if (button.dataset.class) return switchStandard(button.dataset.class);
+      if (button.id === 'homeAudioToggle') return AudioSys.toggleMute();
+      if (button.dataset.subject) return openJeeLibrary('chapters', button.dataset.subject);
+      const action = button.dataset.hubAction;
+      if (action === 'chapters' || action === 'pyqs') openJeeLibrary(action);
+      if (action === 'resume') { if (findResumeTarget()) resumePractice(); else openJeeLibrary('chapters'); }
+      if (action === 'mocks') sbNav('mocks');
+      if (action === 'mistakes') openMistakeBank();
+      if (action === 'formulas') openFormulaSheet();
+    });
+    refreshJeeHub();
+  }
+  function refreshJeeHub() {
+    if (!el('jeeHub')) return;
+    el('hubTrack').innerHTML = trackButtons();
+    el('hubFeatureTitle').textContent = 'Practice for ' + trackName();
+    el('hubFeatureDesc').textContent = track === 'advanced'
+      ? 'Focus on higher-difficulty chapter sets and revisit challenging concepts.'
+      : 'Build accuracy with chapter practice and focused revision.';
+    el('hubGreeting').textContent = 'Welcome back, ' + (state.explorerName || 'Explorer') + ' · Class ' + (state.standard || '11');
+    document.querySelectorAll('#jeeHub [data-class]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.class === (state.standard || '11'))));
+    let cleared = 0, total = 0;
+    const data = getActiveData();
+    el('hubSubjects').innerHTML = subjects.map(sub => {
+      const curriculum = data.find(s => s.id === sub.id);
+      const chapters = curriculum?.chapters || [];
+      let done = 0;
+      chapters.forEach(ch => { done += Math.min(TOTAL_LEVELS, Math.max(0, ((state.progress[ch.id] || {}).maxUnlocked || 1) - 1)); });
+      const max = chapters.length * TOTAL_LEVELS;
+      cleared += done; total += max;
+      const percent = max ? Math.round(done * 100 / max) : 0;
+      return '<button type="button" class="hub-subject" data-subject="' + sub.id + '"><span class="hub-subject-icon">' + icon(sub.id) + '</span>' +
+        '<span class="hub-subject-arrow">' + icon('arrow') + '</span><strong>' + sub.name + '</strong><small>' + sub.detail + '</small>' +
+        '<span class="hub-subject-meta"><span>' + chapters.length + ' chapters</span><span>' + percent + '%</span></span>' +
+        '<span class="hub-progress"><span style="width:' + percent + '%"></span></span></button>';
+    }).join('');
+    el('hubLevels').textContent = cleared;
+    el('hubStreak').textContent = state.streak || 0;
+    el('hubOverviewText').textContent = total ? Math.round(cleared * 100 / total) + '% of class levels cleared' : 'No curriculum loaded';
+    AudioSys.updateMuteLabel();
+  }
+  window.refreshJeeHub = refreshJeeHub;
+
+  function ensureDialog() {
+    if (el('jeeLibraryDialog')) return;
+    const dialog = document.createElement('dialog');
+    dialog.id = 'jeeLibraryDialog';
+    dialog.className = 'jee-library';
+    dialog.innerHTML = '<div class="library-shell"><header class="library-header"><div><div class="hub-kicker">JEE WORKSPACE</div><h2>Practice library</h2></div>' +
+      '<button type="button" class="hub-outline" data-lib-close aria-label="Close practice library">Close ×</button></header>' +
+      '<div class="library-controls"><div id="libraryTrack">' + trackButtons() + '</div>' +
+      '<div class="hub-segment"><button type="button" data-mode="chapters">Chapters</button><button type="button" data-mode="pyqs">PYQs</button></div>' +
+      '<div class="hub-segment"><button type="button" data-class="11">Class 11</button><button type="button" data-class="12">Class 12</button></div></div>' +
+      '<div id="librarySubjects" class="library-subjects"></div><div id="libraryContent"></div></div>';
+    document.body.append(dialog);
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) { dialog.close(); return; }
+      const b = event.target.closest('button');
+      if (!b) return;
+      if (b.hasAttribute('data-lib-close')) return dialog.close();
+      if (b.dataset.track) return setTrack(b.dataset.track);
+      if (b.dataset.class) return switchStandard(b.dataset.class);
+      if (b.dataset.mode) { libraryMode = b.dataset.mode; requestId++; return renderLibrary(); }
+      if (b.dataset.libSubject) { librarySubject = b.dataset.libSubject; selectedYear = ''; query = ''; requestId++; return renderLibrary(); }
+      if (b.dataset.chapter) return launchChapter(b.dataset.chapter, b);
+      if (b.hasAttribute('data-start-pyq')) return launchPyq(b);
+    });
+    dialog.addEventListener('close', () => { requestId++; });
+  }
+  function openJeeLibrary(mode = 'chapters', subject = 'math') {
+    ensureDialog();
+    libraryMode = mode === 'pyqs' ? 'pyqs' : 'chapters';
+    librarySubject = subjects.some(s => s.id === subject) ? subject : 'math';
+    query = ''; selectedYear = ''; requestId++;
+    renderLibrary();
+    if (!el('jeeLibraryDialog').open) el('jeeLibraryDialog').showModal();
+  }
+  window.openJeeLibrary = openJeeLibrary;
+  function renderLibrary() {
+    const dialog = el('jeeLibraryDialog');
+    if (!dialog) return;
+    el('libraryTrack').innerHTML = trackButtons();
+    dialog.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === libraryMode)));
+    dialog.querySelectorAll('[data-class]').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.class === (state.standard || '11')));
+      b.hidden = libraryMode === 'pyqs';
+    });
+    el('librarySubjects').innerHTML = subjects.map(s => '<button type="button" data-lib-subject="' + s.id + '" aria-pressed="' + (s.id === librarySubject) + '">' + icon(s.id) + s.name + '</button>').join('');
+    const content = el('libraryContent');
+    if (libraryMode === 'pyqs') { renderPyqLibrary(); return; }
+    content.innerHTML = '<div class="library-filters"><label>Search chapters<input id="librarySearch" type="search" placeholder="Search by chapter name" value="' + esc(query) + '"></label>' +
+      '<label>Questions<select id="libraryCount"><option>5</option><option selected>10</option><option>20</option></select></label></div>' +
+      '<p class="library-note">' + esc(trackName()) + ' difficulty target · Class ' + esc(state.standard || '11') + ' practice sets</p><div id="libraryRows"></div>';
+    el('librarySearch').addEventListener('input', e => { query = e.target.value; renderChapterRows(); });
+    renderChapterRows();
+  }
+  function renderChapterRows() {
+    const rows = el('libraryRows');
+    if (!rows) return;
+    const sub = getActiveData().find(s => s.id === librarySubject);
+    const chapters = (sub?.chapters || []).filter(c => c.name.toLowerCase().includes(query.trim().toLowerCase()));
+    rows.innerHTML = chapters.length ? chapters.map(c => {
+      const cleared = Math.min(TOTAL_LEVELS, Math.max(0, ((state.progress[c.id] || {}).maxUnlocked || 1) - 1));
+      return '<div class="library-row"><div><strong>' + esc(c.name) + '</strong><small>' + cleared + ' / ' + TOTAL_LEVELS + ' levels cleared</small></div>' +
+        '<button type="button" class="hub-outline" data-chapter="' + esc(c.id) + '">Practice ' + icon('arrow') + '</button></div>';
+    }).join('') : '<p class="library-empty">No chapters match your search.</p>';
+  }
+  async function launchChapter(id, button) {
+    const sub = getActiveData().find(s => s.id === librarySubject);
+    const chapter = sub?.chapters.find(c => c.id === id);
+    if (!chapter) return;
+    const count = Number(el('libraryCount')?.value || 10);
+    const current = ++requestId;
+    button.disabled = true; button.textContent = 'Loading…';
+    try {
+      const tier = track === 'advanced' ? 'advanced' : 'intermediate';
+      const bank = await loadLocalBank();
+      let questions = bank[chapter.id]?.[tier] || [];
+      if (!questions.length && FIRESTORE_TOPICS.has(chapter.id)) {
+        // Fetch only the requested chapter and tier. Never substitute another topic.
+        let timeout;
+        try {
+          questions = await Promise.race([
+            (async () => {
+              const remote = await _fetchFromFirestore(chapter.id, tier);
+              return remote.length ? remote : _fetchFromRTDB(chapter.id, tier);
+            })(),
+            new Promise(resolve => { timeout = setTimeout(() => resolve([]), 8000); })
+          ]);
+        } finally { clearTimeout(timeout); }
+      }
+      if (current !== requestId || !el('jeeLibraryDialog').open) return;
+      const seen = new Set();
+      const valid = Factory.shuffleArray(questions || []).filter(q => {
+        if (!q || typeof q.q !== 'string' || !Array.isArray(q.opts) || q.opts.length < 2 || !Number.isInteger(q.ans) || q.ans < 0 || q.ans >= q.opts.length || seen.has(q.q)) return false;
+        seen.add(q.q); return true;
+      }).slice(0, count).map(q => ({ ...q, subjectName: sub.name }));
+      if (!valid.length) throw new Error('No ' + tier + ' set is available for this chapter yet.');
+      el('jeeLibraryDialog').close();
+      el('pyqViewerModal').classList.add('jee-practice-session');
+      startPyqQuiz(trackName() + ' · ' + sub.name + ' · ' + chapter.name + ' · ' + valid.length + ' practice questions', valid);
+    } catch (error) {
+      if (current !== requestId) return;
+      button.disabled = false; button.textContent = 'Practice';
+      showLibraryMessage(error.message || 'Could not load this set. Please try again.');
+    }
+  }
+  function showLibraryMessage(message) {
+    let msg = el('libraryMessage');
+    if (!msg) { msg = document.createElement('p'); msg.id = 'libraryMessage'; msg.className = 'library-note'; el('libraryContent').prepend(msg); }
+    msg.textContent = message;
+  }
+  async function renderPyqLibrary() {
+    const current = ++requestId;
+    const content = el('libraryContent');
+    content.innerHTML = '<p class="library-note">Loading available years…</p>';
+    const availability = await fetchPyqAvailability();
+    if (current !== requestId || libraryMode !== 'pyqs') return;
+    const years = (availability[librarySubject] || []).map(Number).filter(Number.isFinite).sort((a,b) => b-a);
+    if (!years.length) { content.innerHTML = '<p class="library-empty">No PYQ years are available for this subject right now. Chapter practice remains available.</p>'; return; }
+    if (!years.includes(Number(selectedYear))) selectedYear = String(years[0]);
+    content.innerHTML = '<div class="library-filters"><label>Exam year<select id="libraryYear">' +
+      years.map(y => '<option value="' + y + '"' + (String(y) === selectedYear ? ' selected' : '') + '>' + y + '</option>').join('') +
+      '</select></label></div><div id="libraryPyqStatus" class="library-note">Checking ' + esc(trackName()) + ' labels…</div>';
+    el('libraryYear').addEventListener('change', e => { selectedYear = e.target.value; renderPyqLibrary(); });
+    const data = await fetchPyqData(librarySubject, Number(selectedYear));
+    if (current !== requestId || libraryMode !== 'pyqs') return;
+    const examPattern = track === 'advanced' ? /jee\s*adv(?:anced)?/i : /jee\s*main(?:s)?/i;
+    const qs = (data.questions || []).filter(q => examPattern.test(String(q.exam || q.examType || '')) && isPyqQuestionUsable(q));
+    el('libraryPyqStatus').innerHTML = qs.length
+      ? esc(qs.length + ' usable, exam-labelled questions found.') + ' <button type="button" class="hub-outline" data-start-pyq>Start PYQ set</button>'
+      : 'No usable questions labelled ' + esc(trackName()) + ' were found for this year. The archive may need exam metadata.';
+    window.__jeePyqSet = qs;
+  }
+  function launchPyq() {
+    const qs = window.__jeePyqSet || [];
+    if (!qs.length) return;
+    const sub = subjects.find(s => s.id === librarySubject);
+    el('jeeLibraryDialog').close();
+    el('pyqViewerModal').classList.add('jee-practice-session');
+    startPyqQuiz(trackName() + ' · ' + sub.name + ' · ' + selectedYear + ' PYQs',
+      qs.map(q => ({ ...q, year: selectedYear, subjectName: sub.name })));
+  }
+  function groupNavigation() {
+    const nav = el('sidebarNav');
+    if (!nav || nav.querySelector('.hub-nav-group')) return;
+    const items = Array.from(nav.querySelectorAll(':scope > .sb-item'));
+    const collapse = el('sidebarCollapseBtn');
+    const brand = nav.querySelector('.sb-brand');
+    const groups = [
+      ['Workspace', ['home']],
+      ['Practice', ['subjects','mocks','timedquiz']],
+      ['Review', ['formulas','notes','flashcards','analytics','leaderboard']]
+    ];
+    const used = new Set();
+    groups.forEach(([label, keys]) => {
+      const group = document.createElement('div'); group.className = 'hub-nav-group';
+      const title = document.createElement('div'); title.className = 'hub-nav-label'; title.textContent = label; group.append(title);
+      keys.forEach(key => { const item = items.find(i => i.dataset.sb === key); if (item) { group.append(item); used.add(item); } });
+      nav.insertBefore(group, collapse || null);
+    });
+    const more = document.createElement('details'); more.className = 'hub-nav-more';
+    const summary = document.createElement('summary'); summary.textContent = 'More tools'; more.append(summary);
+    items.filter(i => !used.has(i)).forEach(i => more.append(i));
+    nav.insertBefore(more, collapse || null);
+    if (brand) brand.setAttribute('aria-label', 'Expedition JEE workspace');
+  }
+  document.addEventListener('DOMContentLoaded', () => { initHome(); groupNavigation(); });
+})();

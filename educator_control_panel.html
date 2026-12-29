@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Expedition 11 — Educator Control Panel</title>
 <link rel="manifest" href="/admin-manifest.json">
 <link rel="icon" href="/faculty-icon-192.png">
@@ -87,10 +87,45 @@ body { padding-top: 30px; }
 .pyq-preview-table th { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); color: var(--parchment-dim); font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; text-transform: uppercase; }
 .pyq-preview-table td { padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--parchment); }
 </style>
+<style id="faculty-refresh">
+* { box-sizing: border-box; }
+body { padding-top: 0; background: #f3f6fb; color: #17243b; font-family: 'Inter',system-ui,sans-serif; }
+.dev-banner { display: none !important; }
+.app { max-width: 1160px; padding: clamp(16px,3vw,36px); }
+.topbar, .passcode-card, .report-card, .modal-box, .side-panel {
+  background: #fff; color: #17243b; border: 1px solid #dce3ef;
+  border-radius: 16px; box-shadow: 0 3px 14px rgba(23,36,59,.06);
+}
+.topbar { flex-wrap: wrap; margin-bottom: 20px; }
+.brand h1, .passcode-card h3, .report-card h3, .modal-box h3 {
+  color: #17243b; font-family: 'Inter',system-ui,sans-serif; letter-spacing: -.025em;
+}
+.brand p, .passcode-card p, .report-time { color: #52627a; }
+.passcode-input, .reply-textarea, input, select, textarea {
+  background: #fff; color: #17243b; border-color: #b9c7da;
+}
+.tab-row { gap: 6px; padding: 6px; background: #e6edf7; border-radius: 12px; }
+.tab-btn { border: 1px solid transparent; color: #344864; border-radius: 8px; background: transparent; padding: 10px 13px; }
+.tab-btn.active { background: #fff; color: #244d9b; border-color: #cbd8ef; }
+.report-qtext { background: #eef3fa; color: #17243b; border-color: #dce3ef; font-family: 'Inter',system-ui,sans-serif; }
+.report-meta, .report-ans { color: #334b70; }
+.btn.primary { background: #315fbe; color: #fff; }
+.btn.ghost { color: #344864; border-color: #b9c7da; }
+:focus-visible { outline: 3px solid #5c83ed !important; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .passcode-card, .report-card { padding: 18px; }
+  .topbar { padding: 14px; }
+  .tab-row { flex-wrap: wrap; }
+  .tab-btn { padding: 9px; font-size: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+</style>
 </head>
 
 <body>
-<div class="dev-banner" role="status" aria-label="Development notice">
+<div class="dev-banner" hidden aria-hidden="true">
 <div class="dev-banner-track">
 <span>⚠️ This platform is still under active development — you may run into the occasional bug or hiccup. Thanks so much for your patience! ⚠️</span>
 <span>⚠️ This platform is still under active development — you may run into the occasional bug or hiccup. Thanks so much for your patience! ⚠️</span>
@@ -643,6 +678,7 @@ window.Admin_DB = {
 let activeTab = 'Pending';
 let activeReports = [];
 
+let adminEngineStarted = false;
 async function verifyGatePasscode() {
   const email = document.getElementById('gateEmailField').value.trim();
   const password = document.getElementById('gateField').value;
@@ -650,6 +686,7 @@ async function verifyGatePasscode() {
   const card = document.getElementById('gateCard');
   const btn = document.getElementById('gateSubmitBtn');
   if (!email || !password) { error.textContent = 'Enter both email and password.'; error.style.display = 'block'; return; }
+  if (typeof firebase === 'undefined' || !firebase.auth) { error.textContent = 'Sign-in is unavailable. Check your connection and reload.'; error.style.display = 'block'; return; }
   btn.disabled = true; btn.textContent = 'Signing in...'; error.style.display = 'none';
   try {
     const cred = await firebase.auth().signInWithEmailAndPassword(email, password);
@@ -657,7 +694,7 @@ async function verifyGatePasscode() {
     if (tokenResult.claims && tokenResult.claims.admin === true) {
       document.getElementById('passcodeGateScreen').style.display = 'none';
       document.getElementById('adminAppDashboard').style.display = 'block';
-      startAdminEngine();
+      if (!adminEngineStarted) { adminEngineStarted = true; startAdminEngine(); }
     } else {
       await firebase.auth().signOut();
       error.textContent = "Signed in, but this account isn't authorized as an admin. Ask whoever manages the Firebase project to grant it.";
@@ -671,14 +708,19 @@ async function verifyGatePasscode() {
   } finally { btn.disabled = false; btn.textContent = 'Sign In →'; }
 }
 
-firebase.auth().onAuthStateChanged(async (user) => {
-  if (!user) return;
+if (typeof firebase !== 'undefined' && firebase.auth) firebase.auth().onAuthStateChanged(async (user) => {
+  if (!user) {
+    document.getElementById('adminAppDashboard').style.display = 'none';
+    document.getElementById('passcodeGateScreen').style.display = 'flex';
+    adminEngineStarted = false;
+    return;
+  }
   try {
     const tokenResult = await user.getIdTokenResult();
     if (tokenResult.claims && tokenResult.claims.admin === true) {
       document.getElementById('passcodeGateScreen').style.display = 'none';
       document.getElementById('adminAppDashboard').style.display = 'block';
-      startAdminEngine();
+      if (!adminEngineStarted) { adminEngineStarted = true; startAdminEngine(); }
     }
   } catch (_) {}
 });
@@ -816,6 +858,9 @@ function renderInbox() {
     }
   }
 }
+function escapeJsString(value) {
+  return String(value ?? '').replace(/[^a-zA-Z0-9 _.-]/g, c => String.fromCharCode(92,117) + c.charCodeAt(0).toString(16).padStart(4,'0'));
+}
 function escapeHtmlAdmin(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 function renderInboxThreadMessages(uid, messages) {
   const msgsEl = document.getElementById('inboxThreadMsgs-' + uid);
@@ -927,16 +972,16 @@ function renderReports() {
     }
     card.innerHTML = `
       <div class="report-meta">
-        <span class="meta-badge">${r.category}</span>
-        <span style="color:var(--brass-light);">${r.subject} · Ch: ${r.chapter} · Lvl ${r.level}</span>
+        <span class="meta-badge">${escapeHtmlAdmin(r.category)}</span>
+        <span style="color:var(--brass-light);">${escapeHtmlAdmin(r.subject)} · Ch: ${escapeHtmlAdmin(r.chapter)} · Lvl ${escapeHtmlAdmin(r.level)}</span>
         <span class="report-time">${r.timestamp}</span>
       </div>
-      <div style="font-size:0.9rem; color:var(--brass-light); font-family:'JetBrains Mono', monospace; margin-bottom:8px;">Reported by: ${r.studentName}</div>
-      <div class="report-qtext">${r.questionText}</div>
+      <div style="font-size:0.9rem; color:var(--brass-light); font-family:'JetBrains Mono', monospace; margin-bottom:8px;">Reported by: ${escapeHtmlAdmin(r.studentName)}</div>
+      <div class="report-qtext">${escapeHtmlAdmin(r.questionText)}</div>
       <div class="report-ans" style="color:var(--coral);">Student's Selected Answer: "${r.userSelectedText || 'Not answered yet'}"</div>
-      <div class="report-ans">Correct Answer: "${r.correctAnswerText}"</div>
+      <div class="report-ans">Correct Answer: "${escapeHtmlAdmin(r.correctAnswerText)}"</div>
       ${optionsHtml}
-      <div class="report-comment"><strong>Student Remarks:</strong> "${r.comments}"</div>
+      <div class="report-comment"><strong>Student Remarks:</strong> "${escapeHtmlAdmin(r.comments)}"</div>
       ${interactionMarkup}`;
     container.appendChild(card);
   });
@@ -1393,7 +1438,7 @@ async function renderHintInsightsPanel() {
           <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(231,111,81,0.2); border-radius:10px; padding:12px 14px;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
               <div>
-                <div style="font-size:0.78rem; font-weight:600;">${r.studentName || 'Student'}</div>
+                <div style="font-size:0.78rem; font-weight:600;">${escapeHtmlAdmin(r.studentName || 'Student')}</div>
                 <div style="font-size:0.72rem; color:var(--parchment-dim);">${r.subject || ''} · ${r.chapter || ''}</div>
               </div>
               <button class="btn ghost" style="padding:5px 12px; font-size:0.72rem;" onclick="switchTab('Pending')">View Report →</button>
@@ -1455,7 +1500,7 @@ async function loadPeerHintModerationQueue() {
                 <span style="font-size:0.72rem; color:var(--parchment-dim);">by ${h.authorName||'Unknown'}</span>
                 <span style="font-size:0.68rem; color:var(--parchment-dim);">${h.createdAt ? new Date(h.createdAt).toLocaleDateString('en-IN') : ''}</span>
               </div>
-              <div style="font-size:0.85rem; line-height:1.4; margin-bottom:4px;">"${h.text}"</div>
+              <div style="font-size:0.85rem; line-height:1.4; margin-bottom:4px;">"${escapeHtmlAdmin(h.text)}"</div>
               <div style="font-size:0.68rem; color:var(--parchment-dim); font-family:'JetBrains Mono',monospace; word-break:break-all;">Q: ${h.qKey}</div>
             </div>
             <div style="display:flex; gap:6px; flex-shrink:0;">
@@ -1565,16 +1610,16 @@ function renderLeaderboard() {
     duplicatesBar = duplicateGroups.map(group => {
       const sortedGroup = [...group].sort((a, b) => (b.xp || 0) - (a.xp || 0));
       const keep = sortedGroup[0]; const stale = sortedGroup.slice(1);
-      return `<div style="display:flex; align-items:center; justify-content:space-between; gap:12px; background:rgba(233,196,106,0.08); border:1px solid rgba(233,196,106,0.3); border-radius:12px; padding:14px 18px; margin-bottom:6px; flex-wrap:wrap;"><div style="font-size:0.9rem; color:var(--parchment-dim);"><strong style="color:var(--brass-light);">${keep.username}</strong> appears ${group.length} times. Keeping the ${keep.xp || 0} XP entry, ${stale.length} duplicate${stale.length > 1 ? 's' : ''} can be removed: <span style="opacity:0.75;">${stale.map(r => `${r.xp || 0} XP, ${r.timestamp ? new Date(r.timestamp).toLocaleDateString() : 'no date'}`).join(' · ')}</span></div><button class="btn danger" style="padding:10px 16px; font-size:0.8rem; align-self:auto;" onclick="openClearLbModal(${JSON.stringify(stale.map(r=>r.uid)).replace(/"/g,'&quot;')}, '${keep.username.replace(/'/g,"\\'")} duplicates')">Remove Duplicates</button></div>`;
+      return `<div style="display:flex; align-items:center; justify-content:space-between; gap:12px; background:rgba(233,196,106,0.08); border:1px solid rgba(233,196,106,0.3); border-radius:12px; padding:14px 18px; margin-bottom:6px; flex-wrap:wrap;"><div style="font-size:0.9rem; color:var(--parchment-dim);"><strong style="color:var(--brass-light);">${escapeHtmlAdmin(keep.username)}</strong> appears ${group.length} times. Keeping the ${keep.xp || 0} XP entry, ${stale.length} duplicate${stale.length > 1 ? 's' : ''} can be removed: <span style="opacity:0.75;">${stale.map(r => `${r.xp || 0} XP, ${r.timestamp ? new Date(r.timestamp).toLocaleDateString() : 'no date'}`).join(' · ')}</span></div><button class="btn danger" style="padding:10px 16px; font-size:0.8rem; align-self:auto;" onclick="openClearLbModal(${JSON.stringify(stale.map(r=>r.uid)).replace(/"/g,'&quot;')}, '${escapeJsString(keep.username)} duplicates')">Remove Duplicates</button></div>`;
     }).join('');
   }
   const exportBar = `<div style="display:flex; justify-content:flex-end; margin-bottom:10px;"><button class="btn ghost" style="padding:8px 16px; font-size:0.8rem;" onclick="exportLeaderboardCsv()">Export CSV</button></div>`;
-  const rowHtml = (r) => `<div class="report-card" style="padding:16px 20px; display:flex; flex-direction:column; gap:10px;"><div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;"><div><div style="font-family:'Playfair Display',serif; font-size:1.1rem; color:var(--brass-light);">${r.username || '(no name)'}</div><div style="font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--parchment-dim);">uid: ${r.uid} &nbsp;·&nbsp; xp: ${r.xp ?? '—'} &nbsp;·&nbsp; ${r.timestamp ? new Date(r.timestamp).toLocaleString() : ''}</div></div><div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="toggleDiscussion('${r.uid}', 'lb')">${openDiscussionUid === r.uid ? 'Hide' : '💬 Message'}</button><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="openXpEditModal('${r.uid}', '${(r.username||r.uid).replace(/'/g,"\\'")}', ${r.xp ?? 0})">Edit XP</button><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="setLbManualInactive('${r.uid}', true)">Mark Inactive</button><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="openClearLbModal(['${r.uid}'], '${(r.username||r.uid).replace(/'/g,"\\'")}')">Remove</button></div></div><div id="discBox-${r.uid}"></div></div>`;
+  const rowHtml = (r) => `<div class="report-card" style="padding:16px 20px; display:flex; flex-direction:column; gap:10px;"><div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;"><div><div style="font-family:'Playfair Display',serif; font-size:1.1rem; color:var(--brass-light);">${escapeHtmlAdmin(r.username || '(no name)')}</div><div style="font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--parchment-dim);">uid: ${r.uid} &nbsp;·&nbsp; xp: ${r.xp ?? '—'} &nbsp;·&nbsp; ${r.timestamp ? new Date(r.timestamp).toLocaleString() : ''}</div></div><div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="toggleDiscussion('${r.uid}', 'lb')">${openDiscussionUid === r.uid ? 'Hide' : '💬 Message'}</button><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="openXpEditModal('${r.uid}', '${escapeJsString(r.username||r.uid)}', ${r.xp ?? 0})">Edit XP</button><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="setLbManualInactive('${r.uid}', true)">Mark Inactive</button><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="openClearLbModal(['${r.uid}'], '${escapeJsString(r.username||r.uid)}')">Remove</button></div></div><div id="discBox-${r.uid}"></div></div>`;
   const rows = activeEntries.map(rowHtml).join('') || `<div style="text-align:center; padding:30px 0; color:var(--parchment-dim);"><p style="font-size:0.9rem; opacity:0.7;">No active candidates in the last 3 days.</p></div>`;
   let inactiveSection = '';
   if (inactiveEntries.length) {
     const daysAgo = (ts) => ts ? Math.floor((nowTs - ts) / 86400000) : null;
-    inactiveSection = `<div style="margin-top:22px;"><button class="btn ghost" style="padding:8px 16px; font-size:0.8rem;" onclick="toggleInactiveLb()"><span id="inactiveLbToggleLabel">${inactiveLbExpanded ? 'Hide' : 'Show'} inactive candidates (${inactiveEntries.length})</span></button><div id="inactiveLbList" style="display:${inactiveLbExpanded ? 'flex' : 'none'}; flex-direction:column; gap:10px; margin-top:12px;"><div style="font-size:0.78rem; color:var(--parchment-dim);">Naturally inactive (3+ days) or manually marked.</div>${inactiveEntries.map(r => `<div class="report-card" style="padding:16px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; opacity:0.7;"><div><div style="font-family:'Playfair Display',serif; font-size:1.1rem; color:var(--brass-light);">${r.username || '(no name)'}${r.manualInactive ? ' <span style="font-size:0.7rem; color:var(--coral);">(manually marked)</span>' : ''}</div><div style="font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--parchment-dim);">uid: ${r.uid} &nbsp;·&nbsp; xp: ${r.xp ?? '—'} &nbsp;·&nbsp; ${r.timestamp ? `inactive ${daysAgo(r.timestamp)}d (last seen ${new Date(r.timestamp).toLocaleDateString()})` : 'no activity recorded yet'}</div></div><div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="setLbManualInactive('${r.uid}', false)">Restore</button><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="openClearLbModal(['${r.uid}'], '${(r.username||r.uid).replace(/'/g,"\\'")}')">Remove</button></div></div>`).join('')}</div></div>`;
+    inactiveSection = `<div style="margin-top:22px;"><button class="btn ghost" style="padding:8px 16px; font-size:0.8rem;" onclick="toggleInactiveLb()"><span id="inactiveLbToggleLabel">${inactiveLbExpanded ? 'Hide' : 'Show'} inactive candidates (${inactiveEntries.length})</span></button><div id="inactiveLbList" style="display:${inactiveLbExpanded ? 'flex' : 'none'}; flex-direction:column; gap:10px; margin-top:12px;"><div style="font-size:0.78rem; color:var(--parchment-dim);">Naturally inactive (3+ days) or manually marked.</div>${inactiveEntries.map(r => `<div class="report-card" style="padding:16px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; opacity:0.7;"><div><div style="font-family:'Playfair Display',serif; font-size:1.1rem; color:var(--brass-light);">${escapeHtmlAdmin(r.username || '(no name)')}${r.manualInactive ? ' <span style="font-size:0.7rem; color:var(--coral);">(manually marked)</span>' : ''}</div><div style="font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--parchment-dim);">uid: ${r.uid} &nbsp;·&nbsp; xp: ${r.xp ?? '—'} &nbsp;·&nbsp; ${r.timestamp ? `inactive ${daysAgo(r.timestamp)}d (last seen ${new Date(r.timestamp).toLocaleDateString()})` : 'no activity recorded yet'}</div></div><div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="setLbManualInactive('${r.uid}', false)">Restore</button><button class="btn ghost" style="padding:8px 14px; font-size:0.75rem; align-self:auto;" onclick="openClearLbModal(['${r.uid}'], '${escapeJsString(r.username||r.uid)}')">Remove</button></div></div>`).join('')}</div></div>`;
   }
   container.innerHTML = exportBar + duplicatesBar + quickPurgeBar + rows + inactiveSection;
   if (openDiscussionUid) openDiscussionThread(openDiscussionUid);
