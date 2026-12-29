@@ -494,3 +494,7 @@ body:has(:is(#visualPracticeDialog,#advancedPracticeDialog,.paper-session)[open]
 .study-strip small{display:block;margin-top:4px;font:14px/1.4 system-ui}
 .study-strip .study-google{margin:0}
 @media(max-width:580px){.study-strip .study-google{width:100%}}
+
+.study-signout{border:1px solid #8598b7;border-radius:10px;color:inherit;background:transparent;font:600 14px system-ui;min-height:42px;padding:8px 16px;cursor:pointer}
+.study-signout[hidden]{display:none!important}
+.study-signout:hover{background:#899ed82b}

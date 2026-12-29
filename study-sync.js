@@ -17,6 +17,7 @@
   const linked=()=>getUser()&&!getUser().isAnonymous;
   function status(message){
     const user=getUser();
+    document.querySelectorAll('[data-study-signout]').forEach(n=>n.hidden=!linked());
     document.querySelectorAll('[data-account-title]').forEach(n=>{
       n.textContent=linked()?'Signed in'+(user.email?' · '+user.email:''):'Save your progress';
     });
@@ -200,6 +201,12 @@
   }
   function flushAll(){if(session)for(const id of session.pending.keys())flush(session,id);}
   window.addEventListener('online',()=>{if(session?.failed)connect(getUser());else flushAll();});
+  window.addEventListener('storage',event=>{
+    if(event.key==='study:logout'){
+      window.__switchingPlayer=true;
+      location.reload();
+    }
+  });
   window.addEventListener('pagehide',flushAll);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAll();});
   window.studySync={
@@ -265,18 +272,31 @@
       finally{button.disabled=false;}
     },
     refresh(){if(session)paint(session);else status('Saved on this device');},
-    switchPlayer(){
-      const uid=getUser()?.uid;
+    async signout(button){
+      if(!linked()||!confirm('Sign out of Expedition 11 on this device? You can then choose another Google account.'))return;
+      button.disabled=true;
+      try{await confirmSwitchPlayer();}finally{button.disabled=false;}
+    },
+    switchPlayer(uid){
       if(!uid)return;
       for(const key of [legacyKey,...extras]){
         const value=localStorage.getItem(key);
         if(value!==null){
-          localStorage.setItem(prefix(uid)+'archive:'+key,value);
+          try{localStorage.setItem(prefix(uid)+'archive:'+key,value);}catch{}
           localStorage.removeItem(key);
         }
       }
     },
-    async drain(){if(session)await Promise.all([...session.pending.keys()].map(id=>flush(session,id)));}
+    async drain(){
+      const s=session;
+      if(!s)return true;
+      const until=Date.now()+4500;
+      flushAll();
+      while(s.pending.size&&Date.now()<until&&!s.failed){
+        await new Promise(resolve=>setTimeout(resolve,75));
+      }
+      return s.ready&&!s.pending.size&&!s.error;
+    }
   };
   if(window.firebase?.auth&&window.firebase?.firestore){
     auth=firebase.auth();
