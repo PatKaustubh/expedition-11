@@ -2722,17 +2722,17 @@ function sbNav(which) {
       <div class="pyq-section-title">
         <div>
           <h3>Previous year questions</h3>
-          <p>Pick a subject to see which years we've got covered.</p>
+          <p>Choose a subject, then select JEE Main or Advanced and an exam year.</p>
         </div>
       </div>
       <div class="grid-container" id="pyqSubjectGrid"></div>
 
-      <button type="button" class="pyq-banner pyq-mixed-banner" onclick="openPyqMixedModal()">
+      <button type="button" class="pyq-banner pyq-mixed-banner" onclick="window.openJeeLibrary('mixed')">
         <div class="pyq-banner-left">
           <div class="pyq-banner-icon">🌐</div>
           <div>
             <h3>Mixed Practice — All Subjects</h3>
-            <p>Pick a year for Math, Physics &amp; Chemistry and practice them together</p>
+            <p>Attempt a full JEE Main shift across all three subjects</p>
           </div>
         </div>
         <span class="pyq-banner-cta" id="pyqMixedBannerCta">Checking…</span>
@@ -8150,33 +8150,14 @@ async function renderPyqSubjectGrid() {
   `).join('');
   grid.querySelectorAll('.pyq-card').forEach(card => {
     const subj = PYQ_SUBJECTS.find(s => s.id === card.dataset.subj);
-    card.onclick = () => openPyqYearsModal(subj);
+    card.onclick = () => window.openJeeLibrary('pyqs',subj.id);
   });
 
-  const avail = await fetchPyqAvailability();
-  PYQ_SUBJECTS.forEach(subj => {
-    const years = avail[subj.id] || [];
-    const badge = document.getElementById(`pyqLockBadge-${subj.id}`);
-    const hint = document.getElementById(`pyqYearsHint-${subj.id}`);
-    if (!badge || !hint) return;
-    if (years.length) {
-      badge.textContent = `✅ ${years.join(', ')} live`;
-      hint.textContent = 'Select available years';
-    } else {
-      badge.textContent = '🔒 Locked';
-      hint.textContent = 'No years currently available';
-    }
-  });
-
-  // Mixed-practice banner: was previously a hardcoded "Coming soon" label
-  // that never reflected real data — now driven by the same availability
-  // check as the subject cards above, so it unlocks the moment any subject
-  // has at least one year of live questions.
-  const mixedCta = document.getElementById('pyqMixedBannerCta');
-  if (mixedCta) {
-    const anyUnlocked = PYQ_SUBJECTS.some(subj => (avail[subj.id] || []).length > 0);
-    mixedCta.textContent = anyUnlocked ? '▶ Start practicing' : '🔒 Coming soon';
+  for (const {id} of PYQ_SUBJECTS) {
+    document.getElementById('pyqLockBadge-'+id).textContent = '2021–2026';
+    document.getElementById('pyqYearsHint-'+id).textContent = 'Main 2021–2026 · Advanced 2023–2026';
   }
+  document.getElementById('pyqMixedBannerCta').textContent = 'Choose a shift →';
 }
 
 let pyqSelectedYears = new Set();

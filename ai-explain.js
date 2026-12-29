@@ -42,6 +42,30 @@ export async function onRequestPost(context) {
     return json({ error: 'Invalid request body.' }, 400);
   }
 
+  if (body.mode === 'paper') {
+    if (typeof body.image !== 'string' || !/^\/pyq-images\/shifts\/[a-f0-9]{12}\/(math|physics|chemistry)\/q[1-9]\d?-1\.jpg$/.test(body.image)) {
+      return json({error:'Invalid question image.'},400);
+    }
+    try {
+      const file = await env.ASSETS.fetch(new URL(body.image, request.url).href);
+      if (!file.ok || !file.headers.get('content-type')?.startsWith('image/jpeg')) return json({error:'Question unavailable.'},404);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (bytes.length > 1000000) return json({error:'Image too large.'},413);
+      let raw = '';
+      for (let i=0;i<bytes.length;i+=8192) raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      const key = typeof body.key==='string' && /^(?:[ABCD]|-?\d{1,6}(?:\.\d+)?)$/.test(body.key) ? body.key : '';
+      const prompt = 'Solve this JEE question from the image. State the given facts, principle, numbered calculation steps and final answer. Use units, explain the key step and check your result. If symbols are unclear, say what is unreadable. Do not guess. ' +
+        (key ? 'The archive answer is '+key+'. Report any discrepancy instead of forcing agreement.' : 'No official key available.');
+      const result = await env.AI.run('@cf/google/gemma-4-26b-a4b-it',{
+        messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+btoa(raw)}}]}],
+        max_tokens:1500
+      });
+      const answer=result?.choices?.[0]?.message?.content || result?.response;
+      if(typeof answer==='string' && answer.trim())return json({answer});
+    } catch (e) { console.error('Paper solution unavailable',e?.code || e?.name); }
+    return json({error:'Solution unavailable.'},503);
+  }
+
   const mode = body.mode === 'mistake' ? 'mistake' : 'doubt';
   let messages;
 

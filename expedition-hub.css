@@ -434,3 +434,23 @@ body.theme-light #pyqViewerModal .feedback * {
   .jee-library .advanced-answer { gap: 8px; }
   .jee-library .library-shell { padding: 16px; }
 }
+
+/* Paper attempts use the whole viewport, including on mobile browsers. */
+:is(#visualPracticeDialog,#advancedPracticeDialog,dialog.paper-session).jee-library {
+  position: fixed; inset: 0; margin: 0; width: 100%; max-width: none;
+  height: 100vh; height: 100dvh; max-height: none; box-sizing: border-box;
+  border: 0; border-radius: 0; box-shadow: none; overflow-y: auto; overscroll-behavior: contain;
+}
+body:has(:is(#visualPracticeDialog,#advancedPracticeDialog,.paper-session)[open]) {overflow:hidden}
+:is(#visualPracticeDialog,#advancedPracticeDialog,.paper-session) .library-shell {
+  max-width: 1040px; margin: auto; padding-bottom: max(32px,env(safe-area-inset-bottom));
+}
+:is(#visualPracticeDialog,#advancedPracticeDialog,.paper-session) .library-header {
+  position: sticky; top: 0; background: white; z-index: 2; padding: 12px 0; border-bottom: 1px solid #dae2ec;
+}
+:is(#visualPracticeDialog,#advancedPracticeDialog) .advanced-images {max-width:900px;overflow:auto}
+:is(#visualPracticeDialog,#advancedPracticeDialog) .advanced-images img {width:auto;max-width:100%;margin:auto}
+.paper-reader iframe {height:70dvh!important}
+.paper-steps {white-space:pre-wrap;line-height:1.7;font-weight:400;overflow-wrap:anywhere}
+#visualFeedback button {margin-top:12px}
+@media(max-width:600px){#visualPracticeDialog .advanced-images img{min-width:540px;max-width:none}}

@@ -146,7 +146,7 @@
       if (b.dataset.track) return setTrack(b.dataset.track);
       if (b.dataset.class) return switchStandard(b.dataset.class);
       if (b.dataset.mode) { libraryMode = b.dataset.mode; if (libraryMode === 'papers' || libraryMode === 'mainpaper') { track = libraryMode === 'papers' ? 'advanced' : 'main'; try { localStorage.setItem('jeeTrack', track); } catch (_) {} refreshJeeHub(); } requestId++; return renderLibrary(); }
-      if (b.dataset.libSubject) { librarySubject = b.dataset.libSubject; selectedYear = ''; query = ''; requestId++; return renderLibrary(); }
+      if (b.dataset.libSubject) { mixedEntry=false; librarySubject = b.dataset.libSubject; selectedYear = ''; query = ''; requestId++; return renderLibrary(); }
       if (b.hasAttribute('data-start-main')) return startMainPractice();
       if (b.hasAttribute('data-start-visual')) return startVisualPractice();
       if (b.hasAttribute('data-view-main-pages')) {
@@ -169,8 +169,11 @@
     });
     dialog.addEventListener('close', () => { requestId++; });
   }
+  let mixedEntry = false;
   function openJeeLibrary(mode = 'chapters', subject = 'math') {
     ensureDialog();
+    mixedEntry = mode === 'mixed';
+    if(mixedEntry){track='main';mainYear='2026';refreshJeeHub();}
     libraryMode = mode === 'foundation' ? 'chapters' : track === 'advanced' ? 'papers' : 'mainpaper';
     librarySubject = subjects.some(s => s.id === subject) ? subject : 'math';
     query = ''; selectedYear = ''; archiveFilter = 'all'; requestId++;
@@ -278,6 +281,18 @@
   }
   function showPaperPreview(panel,row,subject){
     const url=new URL(row.files[subject]||row.files.full);
+    if(!panel.classList.contains('paper-reader')){
+      const open=()=>{
+        el('jeeLibraryDialog').close();
+        const reader=document.createElement('dialog');reader.className='jee-library paper-session';
+        reader.innerHTML='<div class="library-shell"><header class="library-header"><h2>'+esc(row.title)+'</h2><button class="hub-outline">Close ×</button></header><div class="paper-reader"></div></div>';
+        document.body.append(reader);reader.querySelector('button').onclick=()=>reader.close();reader.onclose=()=>reader.remove();
+        showPaperPreview(reader.querySelector('.paper-reader'),row,subject);reader.showModal();
+      };
+      if(panel.id==='scanStatus')return open();
+      panel.innerHTML='<p>PDF · Self-check with the source paper</p><button class="hub-primary">Open full-screen paper</button>';
+      panel.querySelector('button').onclick=open;return;
+    }
     if(url.protocol!=='https:')return;
     panel.innerHTML='<p>Publisher PDF · Self-check your answers. The source may include worked solutions.</p><textarea aria-label="Your answers" placeholder="Record answers here while practising" style="width:100%;margin:8px 0"></textarea><iframe title="Exam paper" style="width:100%;height:55vh;border:0"></iframe><a target="_blank" rel="noopener noreferrer">Open paper separately</a>';
     panel.querySelector('iframe').src=url.href;panel.querySelector('a').href=url.href;
@@ -302,7 +317,7 @@
       if(current!==requestId||k!==row().key+'_'+el('scanSubject').value)return;
       if(!doc.pages?.length){el('scanStatus').textContent='Could not load pages. Please retry.';return;}
       el('jeeLibraryDialog').close();
-      const dlg=document.createElement('dialog');dlg.className='jee-library';document.body.append(dlg);
+      const dlg=document.createElement('dialog');dlg.className='jee-library paper-session';document.body.append(dlg);
       dlg.innerHTML='<div class="library-shell"><header class="library-header"><h2>'+esc(doc.title)+'</h2><button class="hub-outline" data-dismiss>Close ×</button></header><div class="library-filters"><button class="hub-outline" data-back>Previous</button><span data-counter></span><button class="hub-outline" data-forward>Next</button><label>Reveal page<input type="range" min="5" max="100" value="20"></label></div><textarea aria-label="Your answers" placeholder="Record your answers here before revealing the solution" style="width:100%;margin:10px 0"></textarea><div style="overflow:auto;background:white"><img style="display:block;width:100%;min-width:660px" alt="Scanned exam page"></div></div>';
       let page=0;const get=s=>dlg.querySelector(s),img=get('img'),slider=get('input'),notes=get('textarea');
       function reveal(){img.style.clipPath='inset(0 0 '+(100-Number(slider.value))+'% 0)';}
@@ -318,7 +333,22 @@
     };
   }
   function addWorkedSolution(container,q) {
-    if(!q.worked)return;
+    if(!q.worked){
+      if(!q.images?.[0]?.startsWith('/pyq-images/shifts/'))return;
+      const button=document.createElement('button'),output=document.createElement('div');
+      button.className='hub-outline';button.textContent='Explain step by step with AI';
+      output.className='paper-steps';output.setAttribute('role','status');
+      container.append(document.createElement('br'),button,output);
+      button.onclick=async()=>{
+        button.disabled=true;output.textContent='Reading the question…';
+        try{
+          const res=await fetch('/api/ai-explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'paper',image:q.images[0],key:q.answer})});
+          const data=await res.json();if(!res.ok||!data.answer)throw Error();
+          output.textContent='AI-generated solution · Check the reasoning against the source.\n\n'+data.answer;
+          button.remove();if(typeof typesetMath==='function')typesetMath(output);
+        }catch{output.textContent='Could not generate a solution. Retry or review the source paper.';button.disabled=false;}
+      };return;
+    }
     const url=new URL(q.worked);
     if(url.protocol!=='https:'||!['cdn1.byjus.com','www.allenoverseas.com','allenwebsite-general.s3.ap-south-1.amazonaws.com','d23hiuzhfk4xdw.cloudfront.net'].includes(url.hostname))return;
     const details=document.createElement('details');
@@ -349,6 +379,7 @@
     panel.innerHTML = '<div class="library-filters"><label>Exam shift<select id="mainShift">' +
       rows.map((r,i)=>'<option value="'+i+'">'+esc(r.title)+(r.files?' · PDF':'')+'</option>').join('') +
       '</select></label><label>Practice<select id="mainScope"><option value="subject">Selected subject</option><option value="full">Full paper</option></select></label></div><div id="shiftStatus" role="status"></div>';
+    if(mixedEntry)el('mainScope').value='full';
     let generation = 0;
     async function loadShift() {
       const token = ++generation, row = rows[Number(el('mainShift').value)];
@@ -449,9 +480,11 @@
       dialog = document.createElement('dialog'); dialog.id = 'visualPracticeDialog'; dialog.className = 'jee-library';
       document.body.append(dialog);
     }
+    const responses=new Map();
     let index = 0, selected = new Set(), checked = false;
     function draw() {
       selected = new Set(); checked = false;
+      const saved=responses.get(index);
       const q = questions[index], keyed = Boolean(q.answer) && q.type !== 'unknown';
       dialog.innerHTML = '<div class="library-shell"><header class="library-header"><div><div class="hub-kicker">' + esc(title) +
         (q.paper ? ' · Paper ' + q.paper : '') + '</div><h2>Question ' + (index+1) + ' / ' + questions.length +
@@ -494,6 +527,7 @@
           const chosen = [...selected].sort().join(',');
           right = q.answer.split('|').some(key => chosen === key.split(',').sort().join(','));
         }
+        responses.set(index,{selected:[...selected],number:el('visualNumber')?.value});
         checked = true;
         if (el('visualNumber')) el('visualNumber').disabled = true;
         feedback.className = 'visual-feedback ' + (right ? 'correct' : 'wrong');
@@ -503,6 +537,12 @@
         }
         addWorkedSolution(feedback,q);
       };
+      if(saved && check){
+        selected=new Set(saved.selected);
+        if(el('visualNumber'))el('visualNumber').value=saved.number;
+        dialog.querySelectorAll('[data-answer]').forEach(btn=>btn.setAttribute('aria-pressed',String(selected.has(btn.dataset.answer))));
+        check.click();
+      }
       dialog.scrollTop = 0;
     }
     draw(); if (!dialog.open) dialog.showModal();
