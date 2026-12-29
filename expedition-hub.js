@@ -69,6 +69,7 @@
       '<aside class="hub-overview"><div class="hub-overview-icon">' + icon('target') + '</div><h3>Preparation overview</h3><p id="hubOverviewText">Your current class progress</p>' +
       '<div class="hub-metrics"><div><strong id="hubLevels">0</strong><span>Levels cleared</span></div><div><strong id="hubStreak">0</strong><span>Day streak</span></div></div>' +
       '<button type="button" class="hub-text-btn" data-hub-action="resume">Continue practice ' + icon('arrow') + '</button></aside></div>' +
+      '<section id="studyPlan" aria-label="Daily study plan"></section>'+
       '<div class="hub-section-title"><div><div class="hub-kicker">CURRICULUM</div><h3>Curriculum subjects</h3><p>Browse your class chapters and levels by subject.</p></div>' +
       '<button type="button" class="hub-outline" data-hub-action="foundation">All chapters ' + icon('arrow') + '</button></div>' +
       '<div class="hub-subject-grid" id="hubSubjects"></div>' +
@@ -96,9 +97,125 @@
     });
     refreshJeeHub();
   }
+  const indiaDay=()=>Math.floor((Date.now()+19800000)/86400000);
+  const reviewKey='pyq_due_v1';
+  function reviewItems(){
+    try{const list=JSON.parse(localStorage.getItem(reviewKey));return Array.isArray(list)?list:[];}catch{return [];}
+  }
+  function scheduleReview(q,right){
+    if(!q.bankDoc||!q.id)return;
+    const list=reviewItems(),today=indiaDay(),days=[1,3,7,14];
+    const found=list.find(r=>r.id===q.id&&r.bank===q.bankDoc);
+    if(!found){
+      if(right)return;
+      list.push({id:q.id,bank:q.bankDoc,start:today,step:0,due:today+1});
+    }else if(found.due>today)return;
+    else if(!right){found.start=today;found.step=0;found.due=today+1;}
+    else if(++found.step===days.length)list.splice(list.indexOf(found),1);
+    else found.due=Math.max(today+1,found.start+days[found.step]);
+    try{localStorage.setItem(reviewKey,JSON.stringify(list));window.studySync?.profile();refreshPlan();}
+    catch{const msg=document.querySelector('#visualPracticeDialog [data-save]');if(msg)msg.textContent='Could not save review dates.';}
+  }
+  async function openDuePyqs(button){
+    const today=indiaDay(),batch=reviewItems().filter(r=>r.due<=today).sort((a,b)=>a.due-b.due).slice(0,5);
+    if(!batch.length)return refreshPlan();
+    button.disabled=true;
+    try{
+      const qs=await Promise.all(batch.map(async r=>{
+        if(!/^[a-zA-Z0-9_]+$/.test(r.bank))throw Error();
+        const doc=await fetchExpandedPyqDoc(r.bank);
+        const q=doc?.questions?.find(q=>q.id===r.id);
+        if(!q)throw Error();
+        return {...q,bankDoc:r.bank};
+      }));
+      runVisualPractice(qs,'Spaced review · '+new Date(today*86400000).toISOString().slice(0,10));
+    }catch{button.textContent='Reconnect and retry PYQ review';}
+    finally{button.disabled=false;}
+  }
+  function refreshPlan(){
+    const box=el('studyPlan');if(!box)return;
+    const rows=getActiveData().flatMap(sub=>sub.chapters.map(ch=>{
+      const scores=Object.values(state.progress[ch.id]?.stars||{});
+      const earned=scores.reduce((n,v)=>n+Math.min(3,Number(v)||0),0);
+      return {sub,ch,earned,attempted:scores.length,ratio:scores.length?earned/(3*scores.length):0};
+    }));
+    if(!rows.length)return;
+    const weak=rows.filter(r=>r.attempted&&r.ratio<1).sort((a,b)=>a.ratio-b.ratio);
+    const fresh=rows.filter(r=>!r.attempted);
+    const target=weak[0]||fresh[indiaDay()%fresh.length]||rows.slice().sort((a,b)=>a.earned-b.earned)[0];
+    const due=getDueRevisionItems().length;
+    const scheduled=reviewItems().sort((a,b)=>a.due-b.due),ready=scheduled.filter(r=>r.due<=indiaDay()).length;
+    const reminder=ready?'<button class="hub-primary" data-pyq-due>Review missed PYQs · '+ready+' due</button>':scheduled.length?'<p>Next PYQ review · '+new Date(scheduled[0].due*86400000).toISOString().slice(0,10)+'</p>':'';
+    const total=TOTAL_LEVELS*3;
+    const pct=Math.round(100*rows.reduce((n,r)=>n+r.earned,0)/(total*rows.length));
+    box.innerHTML='<div class="hub-kicker">TODAY · CLASS '+esc(state.standard||'11')+'</div><h3>Your study plan</h3>'+
+      '<div class="plan-grid"><button data-revise><b>01 · Recall</b><span>'+due+' due for review</span><small>Days 1, 3, 7 and 14</small></button>'+
+      '<button data-focus><b>02 · '+(weak.length?'Improve':'Practice')+'</b><span>'+esc(target.ch.name)+'</span><small>'+esc(target.sub.name)+' · '+(target.attempted?Math.round(target.ratio*100)+'% of attempted stars':'Try your first level')+'</small></button>'+
+      '<button data-india><b>03 · India daily</b><span>5 Advanced questions</span><small>Challenge friends &amp; view ranks</small></button></div>'+
+      reminder+'<details><summary>Chapter mastery · '+pct+'% of course stars</summary><p>Stars earned across all levels in this class. This measures practice progress, not predicted exam marks.</p>'+
+      rows.map((r,i)=>'<button data-topic="'+i+'"><span>'+esc(r.sub.name)+' · '+esc(r.ch.name)+'</span><progress max="'+total+'" value="'+r.earned+'"></progress><small>'+r.earned+' / '+total+'</small></button>').join('')+'</details>';
+    function launch(r){setBodyThemeClass(r.sub.theme);state.curSubj=r.sub;state.curChap=r.ch;loadLevels();}
+    box.querySelector('[data-focus]').onclick=()=>launch(target);
+    box.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>launch(rows[b.dataset.topic]));
+    if(ready)box.querySelector('[data-pyq-due]').onclick=e=>openDuePyqs(e.currentTarget);
+    box.querySelector('[data-revise]').onclick=openRevisionQueueModal;
+    box.querySelector('[data-india]').onclick=()=>indiaBoard();
+  }
+  async function indiaBoard(result){
+    const day=result?.day??indiaDay(),dialog=challengeDialog();
+    dialog.setAttribute('aria-label','India daily challenge');
+    dialog.innerHTML='<div class="library-shell">'+challengeHeader('India daily challenge')+
+      '<p>Five JEE Advanced 2025 questions · New set at midnight IST.</p>'+
+      '<div class="library-filters"><button class="hub-primary" data-play>Play today’s set</button></div>'+
+      '<p role="status" data-note></p><h3>Community leaderboard</h3><p>Top 100 submissions. Ties share a rank. Scores are self-reported, not official JEE ranks.</p><ol class="daily-board"></ol></div>';
+    bindChallengeClose(dialog);openChallengeDialog(dialog);
+    const play=dialog.querySelector('[data-play]'),note=dialog.querySelector('[data-note]'),list=dialog.querySelector('ol');
+    play.onclick=async()=>{
+      play.disabled=true;
+      try{
+        const today=indiaDay(),all=await getAdvancedManifest();
+        const pool=all.filter(q=>q.subject===['math','physics','chemistry'][today%3]&&q.answer);
+        if(pool.length<5)throw Error();
+        const set=Array.from({length:5},(_,i)=>pool[(Math.floor(today/3)*5+i)%pool.length]);
+        if(!play.isConnected||!dialog.open)return;
+        dialog.close();runAdvancedPractice(set,readAdvancedSeen(),{...makeChallengeInfo(set),day:today});
+      }catch{note.textContent='Could not load the questions. Try again online.';}finally{play.disabled=false;}
+    };
+    const user=window.firebase?.auth?.()?.currentUser;
+    if(!user||user.isAnonymous){note.textContent='Play as a guest or sign in to view and submit scores.';return;}
+    try{
+      const db=firebase.firestore(),base=db.collection('dailyBoards').doc(String(day));
+      const claim=base.collection('claims').doc(user.uid),scores=base.collection('scores');
+      if(result){
+        if(day!==indiaDay())note.textContent='The day has ended. Your practice score is still available to share.';
+        else await db.runTransaction(async tx=>{
+          const prior=await tx.get(claim);
+          if(prior.exists)return;
+          const entry=scores.doc();
+          tx.set(claim,{entry:entry.id});
+          tx.set(entry,{score:result.score,day});
+        });
+      }
+      const [own,top]=await Promise.all([claim.get(),scores.orderBy('score','desc').limit(100).get()]);
+      const id=own.data()?.entry;
+      if(id){
+        const ownScore=(await scores.doc(id).get()).data()?.score;
+        note.textContent='Your submitted score · '+ownScore+'/5. Only your first submission counts.';
+      }
+      if(top.empty)list.textContent='No submissions yet today.';
+      let last=-1,rank=0;
+      top.docs.forEach((doc,i)=>{
+        const score=doc.data().score;
+        if(score!==last){rank=i+1;last=score;}
+        const row=document.createElement('li');
+        row.textContent='#'+rank+'   '+(id===doc.id?'You':'Explorer '+doc.id.slice(-6))+' · '+score+'/5';list.append(row);
+      });
+    }catch{note.textContent='Leaderboard unavailable. Reopen when online to check your submission.';}
+  }
   function refreshJeeHub() {
     if (!el('jeeHub')) return;
     window.studySync?.refresh();
+    refreshPlan();
     el('hubTrack').innerHTML = trackButtons();
     el('hubFeatureTitle').textContent = 'Practice for ' + trackName();
     el('hubFeatureDesc').textContent = track === 'advanced'
@@ -313,11 +430,11 @@
     panel.textContent='Loading questions…';
     const docs=await Promise.all(ids.map(s=>fetchExpandedPyqDoc(entry.key+'_'+s)));
     if(current!==requestId||!panel.isConnected)return;
-    const qs=docs.flatMap(d=>d?.questions||[]);
+    const qs=docs.flatMap((d,i)=>(d?.questions||[]).map(q=>({...q,bankDoc:entry.key+'_'+ids[i]})));
     if(!qs.length){panel.textContent='Questions unavailable. Try the original paper.';return;}
     const total=(qs[0].year>=2025?25:30)*(scope==='full'?3:1);
     panel.setAttribute('aria-live','polite');
-    panel.innerHTML='<p>'+qs.length+' of '+total+' questions · '+(entry.memory?'Memory-based paper · ':'')+(entry.nta?'NTA answer key · AI explanations on request':'Publisher answers and solutions')+'</p><button type="button" class="hub-primary">Attempt questions</button>';
+    panel.innerHTML='<p>'+qs.length+' of '+total+' questions · '+(entry.publisher==='ALLEN'?qs.filter(q=>q.answer).length+' graded · ALLEN · ':entry.memory?'Memory-based paper · ':'')+(entry.nta?'NTA answer key · AI explanations on request':'Publisher answers and solutions')+'</p><button type="button" class="hub-primary">Attempt questions</button>';
     panel.querySelector('button').onclick=()=>{el('jeeLibraryDialog').close();runVisualPractice(qs,row.title);};
   }
   async function scanPicker(year,subject,current) {
@@ -383,7 +500,41 @@
       image.src=src;container.append(canvas);
     }
   }
+  const wholePacks=new Map();
+  async function showExcerpt(container,q,range,label){
+    const [offset,size]=range,url=q.images[0];
+    container.textContent='Loading '+label+'…';
+    try{
+      if(!/^\/pyq-images\/converted\/jan25-[0-4]\.bin$/.test(url))throw Error();
+      let bytes=wholePacks.get(url);
+      if(!bytes){
+        const response=await fetch(url,{headers:{Range:'bytes='+offset+'-'+(offset+size-1)}});
+        if(!response.ok)throw Error();
+        bytes=await response.blob();
+        if(response.status===200){wholePacks.clear();wholePacks.set(url,bytes);}
+      }
+      const slice=bytes.size===size?bytes:bytes.slice(offset,offset+size);
+      if(slice.size!==size)throw Error();
+      const img=new Image(),src=URL.createObjectURL(new Blob([slice],{type:'image/webp'}));
+      img.alt=label;
+      try{img.src=src;await img.decode();container.replaceChildren(img);}
+      finally{URL.revokeObjectURL(src);}
+    }catch{
+      const retry=document.createElement('button');retry.className='hub-outline';
+      retry.textContent='Retry loading '+label;
+      retry.onclick=()=>{wholePacks.delete(url);showExcerpt(container,q,range,label);};
+      container.replaceChildren(retry);
+    }
+  }
   function addWorkedSolution(container,q) {
+    if(q.solutionBytes){
+      const details=document.createElement('details'),label=document.createElement('summary'),body=document.createElement('div');
+      details.className='advanced-images';label.style.cssText='cursor:pointer;color:#16263e;background:white;padding:12px';
+      label.textContent='View publisher solution · ALLEN';
+      details.append(label,body);container.append(details);
+      details.ontoggle=()=>{if(details.open&&!body.textContent&&!body.firstChild)showExcerpt(body,q,q.solutionBytes,'solution '+q.number);};
+      return;
+    }
     if(q.steps?.length){
       const details=document.createElement('details');
       details.className='advanced-images';
@@ -477,7 +628,7 @@
       const docs = await Promise.all(ids.map(id=>fetchExpandedPyqDoc(row.key+'_'+id)));
       if (current !== requestId || token !== generation) return;
       if (docs.some(d=>!d?.questions?.length)) { status.textContent='Paper unavailable. Please retry.'; return; }
-      visualSet = docs.flatMap(d=>d.questions).sort((a,b)=>a.number-b.number);
+      visualSet = docs.flatMap((d,i)=>d.questions.map(q=>({...q,bankDoc:row.key+'_'+ids[i]}))).sort((a,b)=>a.number-b.number);
       status.innerHTML='<p>'+visualSet.length+' questions · '+visualSet.filter(q=>q.answer).length+' with answer keys</p><button type="button" class="hub-primary" data-start-visual>Attempt shift</button>';
     }
     el('mainShift').onchange = el('mainScope').onchange = loadShift;
@@ -534,7 +685,7 @@
     el('advancedYear').onchange = e => { advancedYear = e.target.value; renderAdvancedLibrary(); };
     const data = await fetchExpandedPyqDoc('worked_' + librarySubject + '_' + advancedYear);
     if (current !== requestId || libraryMode !== 'papers') return;
-    advancedSet = Array.isArray(data.questions) ? data.questions : [];
+    advancedSet = Array.isArray(data.questions) ? data.questions.map(q=>({...q,bankDoc:'worked_'+librarySubject+'_'+advancedYear})) : [];
     el('advancedYearContent').innerHTML = '<h3>JEE Advanced ' + advancedYear + '</h3><p>' + advancedSet.length +
       ' original questions across Papers 1 and 2. Diagrams and option labels are preserved.</p>' +
       '<div class="library-filters"><label>Paper<select id="advancedPaper"><option value="all">Both papers</option><option value="1">Paper 1</option><option value="2">Paper 2</option></select></label></div>' +
@@ -734,7 +885,7 @@
         '<p class="library-note">Q' + q.number + ' · ' + esc(q.subject) + '</p>' +
         '<div class="pyq-tools"><button class="hub-outline" data-toggle aria-expanded="'+expanded+'">Question palette · '+questions.length+'</button><button class="hub-outline" data-mark></button><button class="hub-outline" data-review>Paper review</button><small data-save>Saved on this device</small></div>'+
         '<section class="pyq-nav" '+(expanded?'':'hidden')+'><div class="pyq-legend"><span class="correct">Correct</span><span class="incorrect">Incorrect</span><span class="draft">Draft</span><span class="skipped">Skipped</span><span class="unseen">Unseen</span><span>★ Review</span></div><div data-palette></div></section>'+
-        '<div class="advanced-images">' + (q.regions?[]:q.images).map((src,i) => '<img src="' + esc(src) + '" alt="Question ' + q.number +
+        '<div class="advanced-images">' + (q.regions||q.questionBytes?[]:q.images).map((src,i) => '<img src="' + esc(src) + '" alt="Question ' + q.number +
           ', segment ' + (i+1) + '">').join('') + '</div>' +
         (keyed ? '<div class="advanced-answer">' + (q.type === 'numeric'
           ? '<label>Numerical answer <input id="visualNumber" type="text" inputmode="decimal"></label>'
@@ -778,6 +929,7 @@
         zoom.setAttribute('aria-pressed',String(large));
       };
       images.before(zoom);
+      if(q.questionBytes)showExcerpt(images,q,q.questionBytes,'question '+q.number);
       if(q.regions)showRegions(dialog.querySelector('.advanced-images'),q.regions,'Question '+q.number);
       if(!keyed)addWorkedSolution(el('visualFeedback'),q);
       dialog.querySelector('[data-close]').onclick = () => dialog.close();
@@ -815,6 +967,7 @@
         if(retry){retrying=false;retryDraft=null;if(right)corrected.add(index);}
         else responses.set(index,{right,selected:[...selected],number:el('visualNumber')?.value});
         drafts.delete(index);palette();showScore();
+        if(!saved&&!retry&&window.studySync?.canSave(key)!==false)scheduleReview(q,right);
         if(retry){
           const pending=[...responses].find(([i,r])=>i!==index&&!r.right&&!corrected.has(i));
           if(pending){next.textContent='Next mistake';next.onclick=()=>{index=pending[0];draw(true);};}
@@ -825,7 +978,7 @@
         feedback.className = 'visual-feedback ' + (right ? 'correct' : 'wrong');
         feedback.textContent = (right ? 'Correct. ' : 'Incorrect. ') + 'Answer · ' + q.answer.replaceAll('|',' or ');
         if (q.exp) {
-          const note=document.createElement('p'); note.textContent=q.exp; feedback.append(note);
+          const note=document.createElement('p'); note.style.whiteSpace='pre-line';note.textContent=q.exp; feedback.append(note);
         }
         addWorkedSolution(feedback,q);
       };
@@ -875,6 +1028,12 @@
             ' fully correct</p><div class="library-filters"><button type="button" class="hub-primary" data-share-result>Share challenge</button>' +
             '<button type="button" class="hub-outline" data-close-advanced>Done</button></div></div>';
           dialog.querySelector('[data-close-advanced]').onclick = () => dialog.close();
+          if(challengeInfo?.day!=null){
+            const post=document.createElement('button');
+            post.className='hub-outline';post.textContent='Submit anonymously & view ranks';
+            post.onclick=()=>{dialog.close();indiaBoard({day:challengeInfo.day,score:correct});};
+            dialog.querySelector('.library-filters').append(post);
+          }
           dialog.querySelector('[data-share-result]').onclick = () => showChallengeShare(
             challengeInfo || makeChallengeInfo(questions), correct);
           return;
@@ -894,7 +1053,7 @@
         seen[q.id] = (seen[q.id] || 0) + 1;
         try { localStorage.setItem('advanced2025Seen', JSON.stringify(seen)); } catch (_) {}
         feedback.textContent = (right ? 'Correct. ' : 'Incorrect. ') + 'Final key: ' + q.answer.replace(':', ' to ');
-        if(q.exp){const note=document.createElement('p');note.textContent=q.exp;feedback.append(note);}
+        if(q.exp){const note=document.createElement('p');note.style.whiteSpace='pre-line';note.textContent=q.exp;feedback.append(note);}
         addWorkedSolution(feedback,q);
         dialog.querySelector('[data-check]').textContent = index === questions.length-1 ? 'Finish' : 'Next question';
       };
@@ -1062,6 +1221,7 @@
     const dialog = challengeDialog();
     const subject = subjects.find(s => s.id === info.subject)?.name || 'JEE';
     const url = challengeUrl(info);
+    dialog.setAttribute('aria-label','Share your challenge');
     const message = 'Try this ' + info.ids.length + '-question JEE Advanced ' + subject + ' challenge on Expedition' +
       (score === null ? '.' : '. I got ' + score + '/' + info.ids.length + ' fully correct.');
     dialog.innerHTML = '<div class="library-shell">' + challengeHeader('Share your challenge') +
@@ -1074,11 +1234,12 @@
     bindChallengeClose(dialog);
     const input = dialog.querySelector('input');
     const status = el('challengeStatus');
+    if(score!==null)input.value=message+' '+url;
     async function copyLink() {
       try {
         if (!navigator.clipboard?.writeText) throw Error('Clipboard unavailable');
-        await navigator.clipboard.writeText(url);
-        status.textContent = 'Link copied.';
+        await navigator.clipboard.writeText(input.value);
+        status.textContent = score===null?'Link copied.':'Score and link copied.';
       } catch (_) {
         input.focus(); input.select();
         status.textContent = 'Select and copy the link using your device controls.';

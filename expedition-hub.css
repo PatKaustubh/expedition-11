@@ -512,3 +512,17 @@ body:has(:is(#visualPracticeDialog,#advancedPracticeDialog,.paper-session)[open]
 #installNudge:not(.show){visibility:hidden}
 #installNudge.show{visibility:visible}
 #installNudge .in-sub{line-height:1.55}
+
+#studyPlan{margin:22px 0;padding:20px;border:1px solid var(--jee-line);border-radius:18px;background:var(--jee-surface);color:var(--jee-ink)}
+#studyPlan h3{margin:5px 0 14px;font-size:21px}
+.plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#studyPlan button{display:grid;gap:6px;color:inherit;background:var(--jee-bg);border:1px solid var(--jee-line);padding:14px;text-align:left;border-radius:12px;cursor:pointer;font:inherit}
+#studyPlan button:hover{border-color:var(--jee-primary)}
+#studyPlan b,#studyPlan small{font-size:13px;color:var(--jee-muted)}
+#studyPlan span{font-weight:650;overflow-wrap:anywhere}
+#studyPlan summary{cursor:pointer;margin-top:15px;font-weight:600}
+#studyPlan details button{width:100%;margin-top:6px;grid-template-columns:2fr 1fr auto;align-items:center}
+#studyPlan progress{width:100%;accent-color:var(--jee-teal)}
+.daily-board{list-style:none;padding:0}
+.daily-board li{padding:10px;border-bottom:1px solid var(--jee-line)}
+@media(max-width:720px){.plan-grid{grid-template-columns:1fr}#studyPlan{padding:14px}#studyPlan details button{grid-template-columns:1fr auto}#studyPlan progress{display:none}}

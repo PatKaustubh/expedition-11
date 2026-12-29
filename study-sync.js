@@ -4,7 +4,7 @@
   'use strict';
   const profileKey='math_expedition_v9',legacyKey='pyq_quiz_progress_v1';
   const extras=['mistake_bank_v1','activity_log_v1','streak_freeze_v1','daily_challenge_state_v1',
-    'exam_countdown_date_v1','weekly_xp_goal_v1','expedition11_quickNotes','pyqSavedQuestions','expedition11_revision_queue_v1'];
+    'exam_countdown_date_v1','weekly_xp_goal_v1','expedition11_quickNotes','pyqSavedQuestions','expedition11_revision_queue_v1','pyq_due_v1'];
   function profileData(){
     const profile=local(profileKey);
     if(!profile)return null;

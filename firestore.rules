@@ -17,6 +17,32 @@ service cloud.firestore {
         && request.resource.data.revision.size() <= 80;
     }
 
+    // A private, one-use claim links each signed-in player to a random public entry.
+    match /dailyBoards/{board} {
+      function member() {
+        return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+      match /claims/{uid} {
+        allow get: if member() && uid == request.auth.uid;
+        allow create: if member() && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['entry'])
+          && request.resource.data.entry.matches('[a-zA-Z0-9]{20}')
+          && !exists(/databases/$(database)/documents/dailyBoards/$(board)/scores/$(request.resource.data.entry))
+          && existsAfter(/databases/$(database)/documents/dailyBoards/$(board)/scores/$(request.resource.data.entry));
+      }
+      match /scores/{entry} {
+        allow get: if member();
+        allow list: if member() && request.query.limit <= 100;
+        allow create: if member()
+          && request.resource.data.keys().hasOnly(['score','day'])
+          && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score <= 5
+          && request.resource.data.day is int && board == string(request.resource.data.day)
+          && request.resource.data.day * 86400000 <= request.time.toMillis() + 19800000
+          && (request.resource.data.day + 1) * 86400000 > request.time.toMillis() + 19800000
+          && getAfter(/databases/$(database)/documents/dailyBoards/$(board)/claims/$(request.auth.uid)).data.entry == entry;
+      }
+    }
+
     match /questionBank/{docId} {
       allow read: if true;
       allow write: if false;
