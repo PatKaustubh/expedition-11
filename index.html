@@ -3387,6 +3387,7 @@ function sbNav(which) {
       <div class="complete-actions">
         <div class="complete-actions-row" id="jeeReportActions" style="display:none;">
           <button class="btn ghost" onclick="downloadJeeReport()">⬇ Download Report (PDF)</button>
+          <button class="btn ghost" onclick="downloadJeeReport(true)">Illustrated PDF (slower)</button>
           <button class="btn ghost" onclick="downloadJeeCertificate()">🏆 Download Certificate</button>
         </div>
         <div class="complete-actions-row">
@@ -4407,9 +4408,9 @@ const DATA_12 = [
   {
     id: 'mixed', name: 'Combined Arena', icon: '🌐', theme: 'theme-mixed',
     chapters: [
-      { id: '12_mix_1', name: 'JEE Mains Mock I', icon: '📝', blurb: 'Randomized Class 12 Mixed Bag' },
-      { id: '12_mix_2', name: 'JEE Mains Mock II', icon: '🔥', blurb: 'Advanced Randomized Logic' },
-      { id: '12_mix_3', name: 'JEE Advanced Finale', icon: '🏆', blurb: 'The Ultimate Test' }
+      { id: '12_mix_1', name: 'JEE Mains Mock I', icon: '📝', blurb: '25 questions per subject' },
+      { id: '12_mix_2', name: 'JEE Mains Mock II', icon: '🔥', blurb: '75 mixed Main questions' },
+      { id: '12_mix_3', name: 'JEE Advanced Finale', icon: '🏆', blurb: 'Main and Advanced · All three subjects' }
     ]
   }
 ];
@@ -4474,9 +4475,9 @@ const DATA = [
   {
     id: 'mixed', name: 'Combined Arena', icon: '🌐', theme: 'theme-mixed',
     chapters: [
-      { id: 'mix_1', name: 'JEE Mains Mock I', icon: '📝', blurb: 'Randomized Mixed Bag' },
-      { id: 'mix_2', name: 'JEE Mains Mock II', icon: '🔥', blurb: 'Advanced Randomized Logic' },
-      { id: 'mix_3', name: 'JEE Advanced Finale', icon: '🏆', blurb: 'The Ultimate Test' }
+      { id: 'mix_1', name: 'JEE Mains Mock I', icon: '📝', blurb: '25 questions per subject' },
+      { id: 'mix_2', name: 'JEE Mains Mock II', icon: '🔥', blurb: '75 mixed Main questions' },
+      { id: 'mix_3', name: 'JEE Advanced Finale', icon: '🏆', blurb: 'Main and Advanced · All three subjects' }
     ]
   }
 ];
@@ -6760,20 +6761,7 @@ const Factory = {
   },
 
   async generate(subjId, chapId, level, qCount = Q_PER_LEVEL) {
-    // JEE mock levels ("Combined Arena") pull real previous-year questions live
-    // from Hugging Face. Fall back to the procedural generator if that fails —
-    // and top up with it if HF only returns a partial batch, so a "75 question"
-    // mock always actually has 75 questions instead of whatever HF handed back.
-    if (subjId === 'mixed') {
-      const hfQs = await this.hfGenerate(chapId, qCount);
-      if (hfQs.length >= qCount) return hfQs.slice(0, qCount);
-      if (hfQs.length > 0) {
-        console.warn(`Live JEE dataset only returned ${hfQs.length}/${qCount} questions; topping up with local fallback.`);
-        const topUp = this.fallbackGenerate(subjId, chapId, level, qCount - hfQs.length);
-        return [...hfQs, ...topUp];
-      }
-      console.warn('Live JEE dataset unavailable or empty; using local fallback generator.');
-    }
+    if (subjId === 'mixed') return window.arenaPaper(chapId,level);
 
     // Sets, Relations & Functions, Trigonometry, and other curated topics have a
     // dedicated Firestore-backed question bank (tiered Basic/Intermediate/Advanced).
@@ -9700,10 +9688,10 @@ function renderJeeArenaScreen(navOpts) {
   }
 
   const mockChapters = (getActiveData().find(s => s.id === 'mixed') || {}).chapters || [];
-  const nextChap = mockChapters.length ? mockChapters[hist.length % mockChapters.length] : null;
-  const testNum = hist.length + 1;
+  const nextChap = nextArenaChapter(mockChapters);
+
   const titleEl = document.getElementById('arenaNextUpTitle');
-  if (titleEl) titleEl.textContent = nextChap ? `Full Syllabus Test ${testNum}` : 'No mocks configured';
+  if (titleEl) titleEl.textContent = nextChap ? nextChap.name+' · Level '+(state.progress[nextChap.id]?.maxUnlocked||1) : 'All levels complete';
   const startBtn = document.getElementById('arenaStartBtn');
   if (startBtn) startBtn.disabled = !nextChap;
 
@@ -9716,7 +9704,7 @@ function renderJeeArenaScreen(navOpts) {
         const days = Math.max(0, Math.floor((Date.now() - new Date(h.date).getTime()) / 86400000));
         const whenText = days === 0 ? 'Today' : days === 1 ? '1 day ago' : `${days} days ago`;
         return `<div class="side-panel" onclick="viewMockAttempt('${h.id}')" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; padding:16px 18px; cursor:pointer;">
-          <div><div style="font-weight:700; margin-bottom:2px;">${h.name}</div><div style="font-size:0.78rem; color:var(--parchment-dim);">${whenText}${h.questions && h.questions.length ? ' · View solutions →' : ''}</div></div>
+          <div><div style="font-weight:700; margin-bottom:2px;">${h.name}${h.level?' · Level '+h.level:''}</div><div style="font-size:0.78rem; color:var(--parchment-dim);">${whenText}${h.arenaVersion || h.questions?.length ? ' · View solutions →' : ''}</div></div>
           <div style="font-weight:700; color:var(--brass-light);">${h.score}/${h.maxScore}</div>
         </div>`;
       }).join('');
@@ -9728,14 +9716,13 @@ function renderJeeArenaScreen(navOpts) {
 
 function startNextJeeMock() {
   const mockSubj = getActiveData().find(s => s.id === 'mixed');
-  const hist = state.mockHistory || [];
-  const nextChap = mockSubj && mockSubj.chapters.length ? mockSubj.chapters[hist.length % mockSubj.chapters.length] : null;
+  const nextChap = mockSubj && nextArenaChapter(mockSubj.chapters);
   if (!mockSubj || !nextChap) return;
   setBodyThemeClass(mockSubj.theme);
   state.curSubj = mockSubj;
   state.curChap = nextChap;
   if (!state.progress[nextChap.id]) state.progress[nextChap.id] = { maxUnlocked: 1, stars: {} };
-  state.curLvl = 1;
+  state.curLvl = state.progress[nextChap.id].maxUnlocked;
   startGame();
 }
 
@@ -10229,6 +10216,7 @@ function loadChapters(navOpts) {
   state.curSubj.chapters.forEach((ch, idx) => {
     if(!state.progress[ch.id]) state.progress[ch.id] = { maxUnlocked: 1, stars: {} };
     const prog = state.progress[ch.id];
+    if(state.curSubj?.id==='mixed')restoreArenaStars(ch.id,prog);
     const stars = prog.stars || {};
     const cleared = Math.max(0, (prog.maxUnlocked || 1) - 1); // levels finished
     const pct = Math.round((cleared / TOTAL_LEVELS) * 100);
@@ -10254,7 +10242,84 @@ function loadChapters(navOpts) {
   showScreen('screen-chapters', navOpts);
 }
 
+function arenaStars(score){
+  return score>=240?3:score>=150?2:1;
+}
+function restoreArenaStars(chapter,progress){
+  progress.stars ||= {};
+  for(let level=1;level<progress.maxUnlocked;level++){
+    const score=arenaBest(chapter,level);
+    if(score!==null)progress.stars[level]=Math.max(progress.stars[level]||0,arenaStars(score));
+  }
+}
+function arenaBest(chapter,level){
+  const recorded=state.progress[chapter]?.mockBest?.[level];
+  const history=(state.mockHistory||[]).filter(h=>h.chapId===chapter);
+  const scores=history.filter(h=>h.level===level).map(h=>h.score);
+  if(Number.isFinite(recorded))scores.push(recorded);
+  // Earlier records did not include a level. Infer it only when unambiguous.
+  if(level===1&&state.progress[chapter]?.maxUnlocked===2){
+    for(const h of history)if(!h.level)scores.push(h.score);
+  }
+  return scores.length?Math.max(...scores):null;
+}
+function nextArenaChapter(chapters){
+  return [...chapters].filter(c=>(state.progress[c.id]?.maxUnlocked||1)<=TOTAL_LEVELS)
+    .sort((a,b)=>(state.progress[a.id]?.maxUnlocked||1)-(state.progress[b.id]?.maxUnlocked||1))[0];
+}
+function arenaAnswer(q,value){
+  if(value===null)return 'None';
+  if(q.type==='multiple')return value.join(', ');
+  if(q.type==='numeric')return String(value);
+  return q.opts[value];
+}
+function arenaReview(q,i,value,seconds){
+  const right=value!==null&&window.arenaCorrect(q,value);
+  return {...q,idx:i,q:q.q.replace('<img ','<img loading="lazy" '),uAnsText:arenaAnswer(q,value),cAnsText:q.key,
+    isCorrect:right,isUnattempted:value===null,timeSpentSec:seconds,idealTimeSec:90,
+    speedTag:!seconds?null:right?(seconds<=90?'fast':'overtime'):seconds>90?'wasted':null};
+}
+function arenaInputs(q,grid){
+  const index=state.qIdx;
+  if(q.type==='numeric'){
+    const input=document.createElement('input');
+    input.type='text';input.inputMode='text';input.placeholder='Enter a number, e.g. -2.5';
+    input.setAttribute('aria-label','Numerical answer');input.className='opt';
+    input.style.gridColumn='1/-1';input.value=state.qSelected[index]??'';
+    input.disabled=state.examSubmitted;
+    input.oninput=()=>{
+      const raw=input.value.trim();
+      const valid=/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(raw);
+      input.setCustomValidity(raw&&!valid?'Enter a valid number':'');
+      input.style.borderColor=raw&&!valid?'var(--coral)':'';
+      state.qSelected[index]=valid?raw:null;
+      renderPalette();
+    };
+    grid.append(input);
+  }else if(q.type==='multiple'){
+    for(const letter of 'ABCD'){
+      const b=document.createElement('button');
+      b.className='opt';b.textContent=letter;b.disabled=state.examSubmitted;
+      const show=()=>{
+        const active=!!state.qSelected[index]?.includes(letter);
+        b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active));
+      };
+      b.onclick=()=>{
+        const selected=new Set(state.qSelected[index]||[]);
+        if(selected.has(letter))selected.delete(letter);else selected.add(letter);
+        state.qSelected[index]=selected.size?[...selected].sort():null;
+        show();renderPalette();
+      };
+      show();grid.append(b);
+    }
+  }
+}
+
 function loadLevels(navOpts) {
+  const arena = state.curSubj.id==='mixed';
+  document.querySelector('#chapTitle + p').textContent=arena
+    ? '15 levels · 25 questions per subject · +4 / -1 · '+(state.curChap.id.endsWith('_3')?'63 Main + 12 Advanced · Exact answers only':'75 Main questions')
+    : '15 Levels · 3 Hearts per Level · Earn up to 3 Stars.';
   AudioSys.startPeacefulAmbient();
   document.getElementById('chapTitle').textContent = state.curChap.name;
   const grid = document.getElementById('levelsGrid');
@@ -10263,6 +10328,7 @@ function loadLevels(navOpts) {
   if(!state.progress[state.curChap.id]) state.progress[state.curChap.id] = { maxUnlocked: 1, stars: {} };
   let prog = state.progress[state.curChap.id];
   if(!prog.stars) prog.stars = {};
+  if(arena)restoreArenaStars(state.curChap.id,prog);
   let maxUnl = prog.maxUnlocked;
   const cleared = Math.max(0, maxUnl - 1);
   const pct = Math.round((cleared / TOTAL_LEVELS) * 100);
@@ -10301,6 +10367,10 @@ function loadLevels(navOpts) {
     let starsHtml = isUnl ? `<span class="mini-stars">${[1,2,3].map(n => `<span class="${n <= earned ? 'on' : ''}">★</span>`).join('')}</span>` : '';
     btn.className = `level-btn ${isUnl ? 'unlocked' : 'locked'}${i === justUnlockedIdx ? ' just-unlocked' : ''}`;
     btn.innerHTML = `Lvl ${i} <span class="lbl">${isUnl ? (i === maxUnl && earned === 0 ? '★ New' : '▶ Play') : '🔒 Locked'}</span>${starsHtml}`;
+    if(arena && isUnl && i<maxUnl){
+      const best=arenaBest(state.curChap.id,i);
+      btn.innerHTML='Lvl '+i+'<span class="lbl">Completed</span><small>'+(best===null?'Reattempt':'Best '+best+'/300')+'</small>'+starsHtml;
+    }
     if(isUnl) { btn.onclick = () => { state.curLvl = i; startGame(); }; }
     grid.appendChild(btn);
   }
@@ -10309,6 +10379,10 @@ function loadLevels(navOpts) {
 
 /* ================= GAMEPLAY ================= */
 async function startGame() {
+  if(state.curSubj.id==='mixed' && state.curLvl < state.progress[state.curChap.id]?.maxUnlocked){
+    const best=arenaBest(state.curChap.id,state.curLvl);
+    if(!confirm('Reattempt '+state.curChap.name+' level '+state.curLvl+'? '+(best===null?'':'Your best is '+best+'/300. ')+'Only the highest score counts.'))return;
+  }
   state.qIdx = 0;
   state.answered = false;
   state.hearts = LEVEL_MAX_HEARTS;
@@ -10922,10 +10996,14 @@ function renderQuestion() {
   const grid = document.getElementById('optGrid');
   grid.innerHTML = '';
   
+  if(isJee && qData.label){
+    document.getElementById('qTag').textContent+=' · '+qData.label;
+    arenaInputs(qData,grid);
+  }
   qData.opts.forEach((opt, i) => {
     let btn = document.createElement('button');
     btn.className = 'opt';
-    btn.innerHTML = opt; // Support rendering images inside options
+    btn.innerHTML = qData.questionPath ? opt+' ('+(i+1)+')' : opt; // Scans use either letters or numbers.
     if (isJee && state.qSelected[state.qIdx] === i) btn.classList.add('selected');
     if (isJee && state.examSubmitted) btn.disabled = true;
     btn.onclick = () => handleAnswer(i, btn);
@@ -11711,9 +11789,15 @@ function buildJeeReportHtml(correctCount, incorrectCount, qCount, accuracyPct, q
 // since that one lives inside the in-progress game screen. Older attempts
 // saved before solution-storage was added won't have `questions`, so this
 // degrades gracefully instead of breaking.
-function viewMockAttempt(mockId) {
-  const entry = (state.mockHistory || []).find(h => h.id === mockId);
+async function viewMockAttempt(mockId) {
+  let entry = (state.mockHistory || []).find(h => h.id === mockId);
   if (!entry) return;
+  if(entry.arenaVersion===1){
+    try{
+      const paper=await window.arenaPaper(entry.chapId,entry.level);
+      entry={...entry,name:entry.name+' · Level '+entry.level,questions:paper.map((q,i)=>arenaReview(q,i,entry.picks[i],entry.times[i]))};
+    }catch{alert('Reconnect to open the saved paper.');return;}
+  }
   const titleEl = document.getElementById('mockReportModalTitle');
   const bodyEl = document.getElementById('mockReportModalBody');
   if (titleEl) titleEl.textContent = `🏆 ${entry.name}`;
@@ -11742,6 +11826,7 @@ function closeMockReportModal() {
 }
 
 function submitJeeExam() {
+  if(state.examSubmitted)return;
   state.examSubmitted = true;
   flushActiveQuestionTimer();
   let submitBtn = document.getElementById('submitExamBtn');
@@ -11758,7 +11843,7 @@ function submitJeeExam() {
   state.currentQuestions.forEach((q, i) => {
     let uAns = state.qSelected[i];
     let cAns = q.ans;
-    let isCorr = (uAns === cAns);
+    let isCorr = q.questionPath ? uAns!==null && window.arenaCorrect(q,uAns) : (uAns === cAns);
     let isUn = (uAns === null);
 
     if (isCorr) correctCount++;
@@ -11778,6 +11863,7 @@ function submitJeeExam() {
       else if (timeSpentSec > idealTimeSec * 2) speedTag = 'wasted'; // spent way over ideal AND still wrong/skipped
     }
 
+    if(q.questionPath){questionReports.push(arenaReview(q,i,uAns,timeSpentSec));return;}
     questionReports.push({
       idx: i,
       q: q.q,
@@ -11813,16 +11899,17 @@ function submitJeeExam() {
     questions: questionReports
   };
 
-  let reportHtml = buildJeeReportHtml(correctCount, incorrectCount, qCount, accuracyPct, questionReports);
+  let reportHtml;
 
   AudioSys.win();
   let prog = state.progress[state.curChap.id];
-  if(state.curLvl === prog.maxUnlocked && prog.maxUnlocked <= TOTAL_LEVELS) { prog.maxUnlocked++; doSave(); }
-
-  // Record this attempt into JEE mock history for the JEE Arena screen —
-  // only for the "Combined Arena" mock chapters (mix_1/mix_2/mix_3), not
-  // regular single-chapter exams which share this same submit function.
-  if (state.curSubj && state.curSubj.id === 'mixed') {
+  if (state.curSubj?.id === 'mixed') {
+    const level=state.curLvl;
+    const best=Math.max(arenaBest(state.curChap.id,level)??score,score);
+    (prog.mockBest ||= {})[level]=best;
+    (prog.stars ||= {})[level]=Math.max(prog.stars[level]||0,arenaStars(best));
+    prog.maxUnlocked=Math.max(prog.maxUnlocked||1,level+1);
+    state.lastJeeReport.chapName+=' - Level '+level;
     state.mockHistory.unshift({
       id: 'mock_' + Date.now(),
       chapId: state.curChap.id,
@@ -11830,13 +11917,12 @@ function submitJeeExam() {
       date: new Date().toISOString(),
       score, maxScore, accuracyPct,
       correctCount, incorrectCount, unattempted: qCount - correctCount - incorrectCount,
-      // Full per-question data so this attempt's solutions can be reopened
-      // later from the JEE Arena "Past attempts" list (viewMockAttempt()).
-      questions: questionReports
+      level, arenaVersion:1, picks:state.qSelected.slice(), times:questionReports.map(q=>q.timeSpentSec)
     });
     doSave();
   }
   
+  reportHtml=buildJeeReportHtml(correctCount,incorrectCount,qCount,accuracyPct,questionReports);
   let compOv = document.getElementById('completeOv');
   let title = document.getElementById('compTitle');
   let sub = document.getElementById('compSub');
@@ -11846,7 +11932,7 @@ function submitJeeExam() {
   
   title.textContent = "EXAM COMPLETED";
   title.style.color = "var(--brass-light)";
-  sub.innerHTML = `<span style="font-size:1.8rem; color:var(--sea); font-weight:700;">Score: ${score} / ${maxScore}</span> <br><br> Correct: ${correctCount} &nbsp;|&nbsp; Incorrect: ${incorrectCount} &nbsp;|&nbsp; Unattempted: ${qCount - correctCount - incorrectCount}`;
+  sub.innerHTML = `<span style="font-size:1.8rem; color:var(--sea); font-weight:700;">Score: ${score} / ${maxScore}</span> · Best: ${arenaBest(state.curChap.id,state.curLvl)} / ${maxScore} <br><br> Correct: ${correctCount} &nbsp;|&nbsp; Incorrect: ${incorrectCount} &nbsp;|&nbsp; Unattempted: ${qCount - correctCount - incorrectCount}`;
   
   term.innerHTML = reportHtml;
   term.style.display = 'block';
@@ -12080,7 +12166,7 @@ function shareJeeSolution(idx, btnEl) {
 // of downloadJeeReport so the report can be rebuilt at a smaller size if the
 // first pass comes out too large (see downloadJeeReport below) without
 // duplicating all the layout code.
-async function buildJeeReportDoc(rep, btn, renderScale, jpegQuality) {
+async function buildJeeReportDoc(rep, btn, renderScale, jpegQuality, illustrated=false) {
   const JsPdfCtor = window.jspdf && window.jspdf.jsPDF;
   const doc = new JsPdfCtor({ unit: 'pt', format: 'a4', compress: true });
   const pageW = doc.internal.pageSize.getWidth();
@@ -12143,6 +12229,7 @@ async function buildJeeReportDoc(rep, btn, renderScale, jpegQuality) {
       <div class="pdf-q-stem">${qBody}</div>
       <div class="pdf-q-opts">${optsHtml}</div>
       ${skippedNote}
+      ${!q.isUnattempted && !q.opts.length?'<div>Selected: '+q.uAnsText+'</div>':''}
       <div class="pdf-q-exp-label">Explanation</div>
       <div>${q.exp}</div>
       <div class="pdf-q-exp-final">In short: the correct answer is ${q.cAnsText}.</div>
@@ -12175,7 +12262,7 @@ async function buildJeeReportDoc(rep, btn, renderScale, jpegQuality) {
   let fontsAlreadyConfirmedReady = false;
 
   async function typesetChunk(holder, cardsHtml) {
-    holder.innerHTML = cardsHtml.join('');
+    holder.innerHTML = cardsHtml.join('').replaceAll('loading="lazy"','loading="eager"');
     const cards = Array.from(holder.querySelectorAll('.pdf-q-card'));
     const withTimeout = (promise, ms) => Promise.race([
       promise,
@@ -12290,6 +12377,28 @@ async function buildJeeReportDoc(rep, btn, renderScale, jpegQuality) {
   // small chunks (typeset once per chunk, capture each card, then clear
   // the DOM before the next chunk) to keep html2canvas fast throughout —
   // see the PDF_RENDER_CHUNK_SIZE comment above for why.
+  if(!illustrated && rep.questions.every(q=>q.questionPath)){
+    writeLines('Select a question or solution link to open the original scan online.',{size:10});
+    const link=(label,path,x)=>{
+      doc.setTextColor(30,74,160);
+      doc.textWithLink(label,x,y,{url:new URL(path,location.origin).href});
+    };
+    for(const q of rep.questions){
+      ensureSpace(45);
+      doc.setFont('helvetica','bold');doc.setFontSize(10);
+      doc.setTextColor(25,39,58);
+      const status=q.isUnattempted?'Skipped':q.isCorrect?'Correct (+4)':'Incorrect (-1)';
+      doc.text('Q'+(q.idx+1)+'   '+q.subject+' / '+q.difficulty+'     '+status+'     '+q.timeSpentSec+'s',margin,y);
+      link('Question',q.questionPath,margin+345);
+      if(q.solutions?.length)q.solutions.forEach((path,n)=>link('Sol. '+(n+1),path,margin+406+n*31));
+      else if(q.source)link('Paper',q.source,margin+406);
+      y+=14;
+      writeLines('Selected: '+q.uAnsText+'     Key: '+q.cAnsText,{size:10});
+      if(q.steps?.length)writeLines(latexToPlain(q.steps.join(' ')),{size:9});
+      y+=11;
+    }
+    return doc;
+  }
   const holder = window.html2canvas ? document.getElementById('pdfExpRenderHolder') : null;
   let chunkCards = null; // canvases for the chunk currently loaded in the DOM, or null if unavailable
 
@@ -12376,21 +12485,23 @@ async function buildJeeReportDoc(rep, btn, renderScale, jpegQuality) {
 // file to the user. Nothing gets saved to disk until this size check passes.
 const JEE_REPORT_SIZE_LIMIT_BYTES = 12 * 1024 * 1024; // 12MB soft ceiling
 
-async function downloadJeeReport() {
+async function downloadJeeReport(illustrated=false) {
   const rep = state.lastJeeReport;
   if (!rep) return;
 
   const JsPdfCtor = window.jspdf && window.jspdf.jsPDF;
   if (!JsPdfCtor) { alert('PDF library failed to load — check your internet connection and try again.'); return; }
 
-  const btn = document.querySelector('button[onclick="downloadJeeReport()"]');
+  const btn = document.querySelector(illustrated?'button[onclick="downloadJeeReport(true)"]':'button[onclick="downloadJeeReport()"]');
   const btnOldText = btn ? btn.textContent : null;
   if (btn) { btn.disabled = true; btn.textContent = 'Preparing PDF…'; }
 
   try {
     // Pass 1: normal quality (1.5x raster scale, 0.82 JPEG quality).
-    let doc = await buildJeeReportDoc(rep, btn, 1.5, 0.82);
-    let blob = doc.output('blob');
+    let blob=illustrated?rep.illustratedPdf:rep.fastPdf;
+    if(!blob){
+    let doc = await buildJeeReportDoc(rep,btn,1.25,0.8,illustrated);
+    blob = doc.output('blob');
 
     // Pass 2 (only if needed): if the first pass still came out oversized —
     // e.g. a very long exam with many explanation images — rebuild once more
@@ -12398,10 +12509,12 @@ async function downloadJeeReport() {
     if (blob.size > JEE_REPORT_SIZE_LIMIT_BYTES) {
       if (btn) btn.textContent = 'Compressing PDF…';
       console.warn(`PDF came out at ${(blob.size / 1024 / 1024).toFixed(1)}MB — rebuilding at lower quality.`);
-      doc = await buildJeeReportDoc(rep, btn, 1, 0.6);
+      doc = await buildJeeReportDoc(rep, btn, 1, 0.6,illustrated);
       blob = doc.output('blob');
     }
 
+    if(illustrated)rep.illustratedPdf=blob;else rep.fastPdf=blob;
+    }
     console.log(`Final report size: ${(blob.size / 1024 / 1024).toFixed(2)}MB`);
 
     // Only now — after the file is fully built and compressed — do we hand

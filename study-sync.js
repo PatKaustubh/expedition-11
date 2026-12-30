@@ -49,12 +49,18 @@
     for(const [id,chapter] of Object.entries(b.progress||{})){
       const old=a.progress?.[id]||{},stars={...old.stars};
       for(const [level,n] of Object.entries(chapter.stars||{}))stars[level]=Math.max(stars[level]||0,n);
-      result.progress[id]={...old,...chapter,maxUnlocked:Math.max(old.maxUnlocked||1,chapter.maxUnlocked||1),stars};
+      const mockBest={...old.mockBest};
+      for(const [level,score] of Object.entries(chapter.mockBest||{}))mockBest[level]=Math.max(mockBest[level]??score,score);
+      result.progress[id]={...old,...chapter,...(Object.keys(mockBest).length?{mockBest}:{}),maxUnlocked:Math.max(old.maxUnlocked||1,chapter.maxUnlocked||1),stars};
     }
     for(const field of ['xp','bestNoHintStreak','totalNoHintSolves'])result[field]=Math.max(a[field]||0,b[field]||0);
     if(a.weeklyXpWeekStart===b.weeklyXpWeekStart)result.weeklyXp=Math.max(a.weeklyXp||0,b.weeklyXp||0);
     for(const field of ['mockHistory','reflectionHistory']){
       const list=[...(a[field]||[]),...(b[field]||[])];
+      if(field==='mockHistory'){
+        result[field]=[...new Map(list.map(x=>[x.id||JSON.stringify(x),x])).values()].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)).slice(0,200);
+        continue;
+      }
       result[field]=[...new Map(list.map(x=>[JSON.stringify(x),x])).values()].slice(-200);
     }
     return result;

@@ -744,6 +744,31 @@
     el('jeeLibraryDialog').close();
     runVisualPractice(qs, advanced ? 'JEE Advanced ' + advancedYear : qs[0].paperTitle);
   }
+  // Each paper has a stable order so attempts can store just responses and timings.
+  function arenaImage(path,alt,lazy=true){
+    return '<img '+(lazy?'loading="lazy" ':'')+'src="'+esc(path)+'" alt="'+esc(alt)+'" style="display:block;background:white;width:100%;max-width:820px;height:auto;margin:8px auto">';
+  }
+  async function arenaPaper(chapter,level){
+    const index=(Number(chapter.split('_').pop())-1)*15+level-1;
+    const data=(await loadLocalBank())._arenaV1?.[index];
+    if(data?.length!==75)throw Error('Missing paper');
+    return data.map((item,i)=>{
+      const [id,path,key,type,solutions,source,steps]=item;
+      const subject=subjects[i%3].name;
+      const advanced=id.startsWith('adv-');
+      const difficulty=advanced?'JEE Advanced':'JEE Main';
+      const label=subject+' · '+difficulty+' · '+(type==='numeric'?'Numerical answer':type==='multiple'?'Select all correct choices':'One correct choice');
+      const opts=type==='single'?['A','B','C','D']:[];
+      const exp=solutions?.length?solutions.map(src=>arenaImage(src,'Worked solution')).join(''):
+        steps?.length?steps.map(esc).join('<br>'):'<a target="_blank" rel="noopener" href="'+esc(source)+'">Original paper</a> · Answer key only';
+      return {id,subject,difficulty,label,type,key,opts,ans:opts.indexOf(key),questionPath:path,solutions,source,steps,
+        q:arenaImage(path,label,false),exp};
+    });
+  }
+  window.arenaPaper=arenaPaper;
+  window.arenaCorrect=(q,value)=>q.type==='numeric'?numericMatches(decimal(value),q.key):
+    q.type==='multiple'?optionsMatch(value,q.key):q.ans===value;
+
   function decimal(raw) {
     const text = String(raw).trim().replace(/−/g, '-');
     return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text) ? Number(text) : NaN;

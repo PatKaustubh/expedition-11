@@ -57,3 +57,30 @@ test('August keys and dispute reviews carry evidence',()=>{
  for(const q of reviews)assert.equal(new URL(q.reviewSource).protocol,'https:');
  assert.deepEqual(reviews.filter(q=>q.answer).map(q=>q.id).sort(),['c2022_0726_2-chemistry20','c2022_0728_2-physics16']);
 });
+test('45 Arena papers use unique scans, balanced subjects and genuine Advanced questions',()=>{
+ const crypto=require('node:crypto'),seen=new Set(),hashes=new Set();
+ const papers=require('../jee-practice-bank.json')._arenaV1;
+ const archive=new Map();
+ for(const name of fs.readdirSync('pyq-archive').filter(s=>/^(advanced_|c202).*\.json$/.test(s))){
+   for(const q of require('../pyq-archive/'+name).questions)archive.set(q.id,q);
+ }
+ assert.equal(papers.length,45);
+ for(const [j,paper] of papers.entries()){
+   assert.equal(paper.length,75);
+   const advanced=[0,0,0];
+   for(const [i,[id,path,key,type,steps]] of paper.entries()){
+     const q=archive.get(id);
+     assert(q&&!q.gradingReview&&q.answer&&q.answer===key&&q.type===type);
+     assert.equal(q.subject,['math','physics','chemistry'][i%3]);
+     assert(!q.regions&&!q.questionBytes);
+     assert.deepEqual(q.images,[path]);
+     assert(!seen.has(id));seen.add(id);
+     const hash=crypto.createHash('sha256').update(fs.readFileSync('.'+path)).digest('hex');
+     assert(!hashes.has(hash),id);hashes.add(hash);
+     if(id.startsWith('adv-'))advanced[i%3]++;
+     else assert(steps?.length||q.solutionSteps?.length);
+   }
+   assert.deepEqual(advanced,j<30?[0,0,0]:[4,4,4]);
+ }
+ assert.equal(seen.size,3375);
+});
