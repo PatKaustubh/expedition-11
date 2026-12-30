@@ -13630,6 +13630,71 @@ function closeStudyPlan() {
   document.getElementById('studyPlanModal').classList.remove('show');
 }
 
+function buildStudyDays(chapters, style, hours, daysLeft) {
+  const groups = new Map();
+  for (const chapter of chapters) {
+    if (style === 'revision' && !chapter.cleared) continue;
+    if (!groups.has(chapter.subjId)) groups.set(chapter.subjId, []);
+    groups.get(chapter.subjId).push({...chapter, visits:0});
+  }
+  const queues = [...groups.values()];
+  if (!queues.length) return [];
+  const priority = (a,b) => Number(!!b.cleared)-Number(!!a.cleared) || b.weakness-a.weakness;
+  if (style === 'balanced') {
+    for (const queue of queues) {
+      const known = queue.filter(c=>c.cleared).sort(priority);
+      const fresh = queue.filter(c=>!c.cleared);
+      queue.length = 0;
+      let weak = true;
+      while (known.length || fresh.length) {
+        if (known.length) {
+          queue.push(weak ? known.shift() : known.pop());
+          weak = !weak;
+        }
+        if (fresh.length) queue.push(fresh.shift());
+      }
+    }
+  } else {
+    queues.forEach(queue => queue.sort(priority));
+    queues.sort((a,b) => priority(a[0],b[0]));
+  }
+  const review = hours * 5;
+  const blocks = Math.min(hours, 3, queues.reduce((n,q)=>n+q.length,0));
+  const budget = hours * 60 - review;
+  let cursor = 0;
+  return Array.from({length:Math.min(daysLeft,60)}, (_,day) => {
+    const tasks = [], used = new Set();
+    for (let i=0; i<blocks; i++) {
+      let candidates;
+      do {
+        const queue = queues[cursor++ % queues.length];
+        candidates = queue.filter(c=>!used.has(c));
+      } while (!candidates.length);
+      const min = Math.min(...candidates.map(c=>c.visits));
+      const pool = candidates.filter(c=>c.visits===min);
+      const chapter = pool[0];
+      used.add(chapter);
+      const visit = chapter.visits++;
+      const revision = style==='revision' || chapter.cleared===TOTAL_LEVELS;
+      const next = chapter.cleared+1;
+      let action;
+      if (!visit && !revision) {
+        action = (chapter.cleared ? 'Resume level ' : 'Study the basics and try level ') + next;
+      } else {
+        const phase = visit - (revision ? 0 : 1);
+        action = [
+          'Recall key ideas from memory and redo missed questions',
+          'Attempt a timed PYQ set and check each solution',
+          revision ? 'Redo your lowest-scoring level and explain each error' : 'Continue from your current level and practise weak areas',
+          'Take a closed-book chapter test and correct errors'
+        ][phase % 4];
+      }
+      tasks.push({...chapter, action, minutes:Math.floor(budget/blocks)+Number(i<budget%blocks)});
+    }
+    return {tasks,review};
+  });
+}
+
 async function generateStudyPlan(btn) {
   const examDate = document.getElementById('studyPlanExamDate').value;
   const hours = parseInt(document.getElementById('studyPlanHours').value, 10);
@@ -13640,15 +13705,13 @@ async function generateStudyPlan(btn) {
   if (!examDate) { alert('Please set your exam date first.'); return; }
   if (!selectedSubjs.length) { alert('Select at least one subject.'); return; }
 
-  if (btn) { btn.disabled = true; btn.textContent = 'Building…'; }
 
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(examDate + 'T00:00:00');
-  const daysLeft = Math.max(1, Math.ceil((target - today) / 86400000));
-
-  localStorage.setItem(EXAM_DATE_STORAGE_KEY, examDate); window.studySync?.profile();
-  renderExamCountdownChip();
+  today.setHours(0,0,0,0);
+  const target = new Date(examDate+'T00:00:00');
+  const calendarDay = d => Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
+  const daysLeft = calendarDay(target)-calendarDay(today);
+  if (!(daysLeft>0)) { alert('Choose a target date after today.'); return; }
 
   // Collect chapters
   const chapList = [];
@@ -13657,57 +13720,32 @@ async function generateStudyPlan(btn) {
     if (!subj) return;
     subj.chapters.forEach(ch => {
       const p = state.progress[ch.id];
-      const cleared = p ? Math.max(0, (p.maxUnlocked || 1) - 1) : 0;
+      const cleared = p ? Math.min(TOTAL_LEVELS, Math.max(0, (p.maxUnlocked || 1) - 1)) : 0;
       const stars = p && p.stars ? Object.values(p.stars).reduce((a,b) => a + (b||0), 0) : 0;
       const maxStars = cleared * 3;
-      const weakness = maxStars > 0 ? 1 - (stars / maxStars) : 1;
+      const weakness = maxStars > 0 ? 1 - (stars / maxStars) : 0;
       chapList.push({ subjId, subj: subj.name, ch: ch.name, cleared, weakness });
     });
   });
 
-  // Sort based on style
-  if (style === 'weakfirst') {
-    chapList.sort((a, b) => b.weakness - a.weakness);
-  } else if (style === 'revision') {
-    chapList.sort((a, b) => a.weakness - b.weakness); // strongest first = already cleared
-  } else {
-    // balanced: interleave weak and strong
-    chapList.sort((a, b) => b.weakness - a.weakness);
-    const half = Math.ceil(chapList.length / 2);
-    const weak = chapList.slice(0, half);
-    const strong = chapList.slice(half).reverse();
-    let i = 0, j = 0, toggle = true;
-    const balanced = [];
-    while (i < weak.length || j < strong.length) {
-      if (toggle && i < weak.length) balanced.push(weak[i++]);
-      else if (!toggle && j < strong.length) balanced.push(strong[j++]);
-      else if (i < weak.length) balanced.push(weak[i++]);
-      else balanced.push(strong[j++]);
-      toggle = !toggle;
-    }
-    chapList.length = 0;
-    chapList.push(...balanced);
+
+  const days = buildStudyDays(chapList,style,hours,daysLeft);
+  if (!days.length) {
+    alert('No eligible chapters. Clear a level first or choose Balanced practice.');
+    return;
   }
-
-  // Build plan
-  const chapsPerDay = Math.max(1, Math.floor(hours / 1.5));
-  const plan = [];
-  let chapIdx = 0;
-  const planDays = Math.min(daysLeft, 60);
-
-  for (let d = 0; d < planDays; d++) {
+  const eligible = chapList.filter(c=>style!=='revision'||c.cleared);
+  const mistakes = Object.values(getMistakeBank()).filter(m=>eligible.some(c=>c.subj===m.subject && c.ch===m.chapter));
+  const plan = days.map((day,d)=>{
     const date = new Date(today);
-    date.setDate(date.getDate() + d);
-    const label = date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-    const tasks = [];
-    for (let i = 0; i < chapsPerDay; i++) {
-      if (chapIdx >= chapList.length) chapIdx = 0;
-      const c = chapList[chapIdx];
-      tasks.push({ subjId: c.subjId, subj: c.subj, ch: c.ch, cleared: c.cleared });
-      chapIdx++;
-    }
-    plan.push({ label, tasks, isToday: d === 0 });
-  }
+    date.setDate(date.getDate()+d);
+    const label = date.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+    const reviewTask = mistakes.length ? 'Review due Mistake Bank questions or recap today’s work' : 'Recall key ideas and log today’s mistakes';
+    return {...day,label,reviewTask,isToday:d===0};
+  });
+  localStorage.setItem(EXAM_DATE_STORAGE_KEY, examDate);
+  window.studySync?.profile();
+  renderExamCountdownChip();
 
   // Render plan immediately, then fetch AI note async
   const body = document.getElementById('studyPlanBody');
@@ -13715,17 +13753,17 @@ async function generateStudyPlan(btn) {
     <div class="study-plan-day${day.isToday ? ' today' : ''}">
       <div class="spd-head">${day.isToday ? '🎯 ' : ''}${day.label}</div>
       <ul class="spd-tasks">
-        ${day.tasks.map(t => `<li><span class="spd-subj-dot" style="background:${SP_SUBJ_COLORS[t.subjId]||'var(--brass)'}"></span><span>${t.subj}: <b>${t.ch}</b>${t.cleared > 0 ? ` — resume Lvl ${t.cleared + 1}` : ' — start Lvl 1'}</span></li>`).join('')}
-        <li><span class="spd-subj-dot" style="background:var(--sea)"></span><span>Review Mistake Bank</span></li>
+        ${day.tasks.map(t => `<li><span class="spd-subj-dot" style="background:${SP_SUBJ_COLORS[t.subjId]||'var(--brass)'}"></span><span>${t.subj}: <b>${t.ch}</b> · ${t.action} (${t.minutes} min)</span></li>`).join('')}
+        <li><span class="spd-subj-dot" style="background:var(--sea)"></span><span>${day.reviewTask} (${day.review} min)</span></li>
       </ul>
     </div>`).join('');
 
-  const weakest = chapList.slice(0, 3).map(c => `${c.ch} (${c.subj})`).join(', ');
+  const weakest = eligible.filter(c=>c.cleared && c.weakness>0).sort((a,b)=>b.weakness-a.weakness).slice(0,3).map(c => `${c.ch} (${c.subj})`).join(', ');
   body.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
       <div>
-        <div style="font-family:'Fraunces',serif; font-size:1.05rem; color:var(--brass-light);">Your ${daysLeft}-Day Study Plan</div>
-        <div style="font-size:0.76rem; color:var(--parchment-dim);">${hours}h/day · ${style} · ${chapList.length} chapters</div>
+        <div style="font-family:'Fraunces',serif; font-size:1.05rem; color:var(--brass-light);">Your ${plan.length}-Day Study Plan</div>
+        <div style="font-size:0.76rem; color:var(--parchment-dim);">${hours}h/day · ${style} · ${new Set(plan.flatMap(day=>day.tasks.map(t=>t.subjId+'|'+t.ch))).size} of ${eligible.length} chapters scheduled${daysLeft>60?' (first 60 days of '+daysLeft+')':''}</div>
       </div>
       <button class="btn ghost" style="font-size:0.78rem;" onclick="openStudyPlan()">← Redo</button>
     </div>
@@ -13740,8 +13778,9 @@ async function generateStudyPlan(btn) {
   // Fetch AI coaching note in background
   try {
     const streak = computeActivityStreak();
-    const mistakeCount = Object.keys(getMistakeBank()).length;
-    const prompt = `A Class ${state.standard || '11'} JEE student has ${daysLeft} days until their exam. They study ${hours} hours/day. Their weakest chapters are: ${weakest}. They have a ${streak}-day study streak and ${mistakeCount} items in their mistake bank. In 2-3 sentences give them a sharp, specific, motivating coaching note for their study plan. No generic advice — be concrete.`;
+    const mistakeCount = mistakes.length;
+    const planNote = document.getElementById("spAiNote");
+    const prompt = `A Class ${state.standard || '11'} JEE student has ${daysLeft} days until their exam. They study ${hours} hours/day. Plan style is ${style}. Observed weak chapters: ${weakest || "insufficient evidence, do not infer weaknesses"}. They have a ${streak}-day study streak and ${mistakeCount} items in their mistake bank. In 2-3 sentences give them a sharp, specific, motivating coaching note for their study plan. No generic advice — be concrete.`;
     const res = await fetch('/api/ai-explain', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -13750,7 +13789,7 @@ async function generateStudyPlan(btn) {
     const data = await res.json();
     if (data.answer) {
       const noteEl = document.getElementById('spAiNote');
-      if (noteEl) { noteEl.textContent = '🤖 ' + data.answer; noteEl.style.display = 'block'; }
+      if (noteEl && noteEl === planNote) { noteEl.textContent = '🤖 ' + data.answer; noteEl.style.display = 'block'; }
     }
   } catch (_) { /* silently skip if AI unavailable */ }
 }
