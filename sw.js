@@ -30,7 +30,7 @@
    revalidation — bumping the version guarantees it instead of hoping.
    ============================================================================ */
 
-const CACHE_VERSION = 'v33-arena';
+const CACHE_VERSION = 'v34-subjects';
 const CACHE_NAME = `expedition11-shell-${CACHE_VERSION}`;
 
 // The bare minimum needed to open the app with no network at all.

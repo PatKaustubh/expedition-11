@@ -342,44 +342,9 @@
     button.disabled = true; button.textContent = 'Loading…';
     try {
       const tier = track === 'advanced' ? 'advanced' : 'intermediate';
-      const bank = await loadLocalBank();
-      let questions = bank[chapter.id]?.[tier] || [];
-      if (!questions.length && FIRESTORE_TOPICS.has(chapter.id)) {
-        // Fetch only the requested chapter and tier. Never substitute another topic.
-        let timeout;
-        try {
-          questions = await Promise.race([
-            (async () => {
-              const remote = await _fetchFromFirestore(chapter.id, tier);
-              return remote.length ? remote : _fetchFromRTDB(chapter.id, tier);
-            })(),
-            new Promise(resolve => { timeout = setTimeout(() => resolve([]), 8000); })
-          ]);
-        } finally { clearTimeout(timeout); }
-      }
+      const valid=await subjectPractice(chapter.id,track==='advanced'?15:1,count,true);
       if (current !== requestId || !el('jeeLibraryDialog').open) return;
-      const seen = new Set();
-      const keyFor = q => Factory.baseQuestionKey(q.q).toLowerCase().replace(/\s+/g, ' ').trim();
-      let recent = [];
-      try { recent = JSON.parse(localStorage.getItem('foundationRecent') || '[]'); } catch (_) {}
-      const recentSet = new Set(Array.isArray(recent) ? recent : []);
-      const candidates = Factory.shuffleArray(questions || []).filter(q => {
-        if (!q || typeof q.q !== 'string' || !Array.isArray(q.opts) || q.opts.length < 2 || !Number.isInteger(q.ans) || q.ans < 0 || q.ans >= q.opts.length) return false;
-        const options = q.opts.map(o => String(o).trim().toLowerCase().replace(/\s+/g, ' '));
-        if (new Set(options).size !== options.length || options.some(o => !o)) return false;
-        // Exclude explicit numerical contradictions found in some generated
-        // explanations, such as "Thus x = 36" with 360 marked correct.
-        const conclusion = String(q.exp || '').match(/(?:thus|therefore|hence)\s+(?:[a-z]\s*=\s*|(?:the\s+)?answer\s+is\s*)(-?\d+(?:\.\d+)?)\s*[.!]?\s*$/i);
-        if (conclusion && /^-?\d+(?:\.\d+)?$/.test(options[q.ans]) &&
-            Number(conclusion[1]) !== Number(options[q.ans])) return false;
-        const key = keyFor(q);
-        if (seen.has(key)) return false;
-        seen.add(key); return true;
-      });
-      candidates.sort((a,b) => Number(recentSet.has(keyFor(a))) - Number(recentSet.has(keyFor(b))));
-      const valid = candidates.slice(0, count).map(q => ({ ...q, subjectName: sub.name }));
-      try { localStorage.setItem('foundationRecent', JSON.stringify([...recentSet, ...valid.map(keyFor)].slice(-500))); } catch (_) {}
-      shuffleFoundationOptions(valid);
+      for(const q of valid)q.subjectName=sub.name;
       if (!valid.length) throw new Error('No ' + tier + ' set is available for this chapter yet.');
       el('jeeLibraryDialog').close();
       el('pyqViewerModal').classList.add('jee-practice-session');
@@ -690,6 +655,61 @@
     startPyqQuiz('JEE Main ' + mainYear + ' · ' + sub.name + ' · ' + Date.now(),
       picked.map(x => ({ ...x.q, year: Number(mainYear), subjectName: sub.name })));
   }
+  // The deployed index pins row IDs, so upstream reordering cannot silently change grading.
+  const subjectPages=new Map();
+  function subjectPage(offset) {
+    if(!subjectPages.has(offset)){
+      const url='https://datasets-server.huggingface.co/rows?dataset=ruh-ai%2Fgrafite-jee-mains-qna-no-img&config=default&split=train&offset='+offset+'&length=100';
+      const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),18000);
+      const page=fetch(url,{signal:controller.signal,referrerPolicy:'no-referrer'})
+        .then(async r=>{
+          if(!r.ok)throw Error('Question archive unavailable');
+          const {rows}=await r.json();
+          return new Map(rows.map(x=>[x.row_idx,x.row]));
+        }).catch(e=>{subjectPages.delete(offset);throw e;}).finally(()=>clearTimeout(timer));
+      subjectPages.set(offset,page);
+    }
+    return subjectPages.get(offset);
+  }
+  function subjectText(s){
+    // Escape source markup, allowing only basic formatting without attributes.
+    return esc(String(s).replace(/\\'/g,"'").replace(/&nbsp;/gi,' ').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&amp;/gi,'&')
+      .replace(/<li(?:\s[^>]*)?>/gi,'\n\u2022 ').replace(/<br\s*\/?>|<\/p>/gi,'\n').replace(/<\/?(?:ol|ul|li|p|span|div|font|strong|em|b|i|u)(?:\s[^>]*)?>/gi,'')
+      .replace(/\$\$([^$]+)\$\$/g,(_,m)=>'\\('+m+'\\)').trim())
+      .replace(/&lt;(\/?(?:sub|sup))&gt;/gi,'<$1>').replace(/\n+/g,'<br>');
+  }
+  async function subjectItem(ref){
+    if(!Array.isArray(ref))return {...ref,q:subjectText(ref.q),opts:ref.opts.map(subjectText),exp:subjectText(ref.exp)};
+    const [i,id]=ref, page=await subjectPage(100*Math.floor(i/100)), row=page.get(i);
+    if(row?.question_id!==id||!row.explanation||!row.question||!['integer','mcq'].includes(row.question_type))throw Error('Archive row changed');
+    let opts,ans;
+    if(row.question_type==='integer'){
+      const n=Number(row.answer);
+      if(!Number.isSafeInteger(n)||n<0)throw Error('Invalid number');
+      const pool=[...new Set([n+1,n-1,n+2,n-2,n+3,n*2,Math.floor(n/2)].filter(x=>x>=0&&x!==n))];
+      opts=[n,...Factory.shuffleArray(pool).slice(0,3)].map(String);ans=0;
+    }else{
+      const entries=JSON.parse(row.options), keys=JSON.parse(row.correct_option);
+      opts=entries.map(x=>subjectText(x.content));
+      ans=entries.findIndex(x=>x.identifier===keys[0]);
+      if(keys.length!==1||ans<0||opts.length!==4||new Set(opts).size!==4||opts.some(x=>!x))throw Error('Invalid choices');
+    }
+    return {q:subjectText(row.question),opts,ans,exp:subjectText(row.explanation),paper:row.paper_id};
+  }
+  async function subjectPractice(chapter,level,count,library=false){
+    const levels=(await loadLocalBank())._subjectLevels?.[chapter];
+    if(!levels?.[level-1])throw Error('Practice unavailable');
+    let items=levels[level-1];
+    if(library){
+      const pool=level===15?levels.slice(10):levels.slice(0,10);
+      items=Factory.shuffleArray(pool.flat()).sort((a,b)=>Number(!!b.challenge)-Number(!!a.challenge));
+    }
+    const qs=await Promise.all(items.slice(0,count).map(subjectItem));
+    shuffleFoundationOptions(qs);
+    return Factory.shuffleArray(qs);
+  }
+  window.subjectPractice=subjectPractice;
+  window.subjectLevelSize=async (chapter,level)=>(await loadLocalBank())._subjectLevels?.[chapter]?.[level-1]?.length;
   function shuffleFoundationOptions(questions) {
     const groups = new Map();
     for (const q of questions) {
@@ -700,7 +720,8 @@
       groups.get(n).push(q);
     }
     for (const [n, group] of groups) {
-      const targets = Factory.shuffleArray(Array.from({length: group.length}, (_, i) => i % n));
+      const order=Factory.shuffleArray(Array.from({length:n},(_,i)=>i));
+      const targets = Factory.shuffleArray(Array.from({length: group.length}, (_, i) => order[i % n]));
       group.forEach((q, i) => {
         const correct = q.opts[q.ans];
         const others = Factory.shuffleArray(q.opts.filter((_, j) => j !== q.ans));

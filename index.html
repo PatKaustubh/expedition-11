@@ -6763,20 +6763,7 @@ const Factory = {
   async generate(subjId, chapId, level, qCount = Q_PER_LEVEL) {
     if (subjId === 'mixed') return window.arenaPaper(chapId,level);
 
-    // Sets, Relations & Functions, Trigonometry, and other curated topics have a
-    // dedicated Firestore-backed question bank (tiered Basic/Intermediate/Advanced).
-    // Use it directly, randomized per level.
-    if (FIRESTORE_TOPICS.has(chapId)) {
-      const qs = await this.bankGenerate(chapId, level, qCount);
-      if (qs.length > 0) return qs;
-      // Firestore/App Check unavailable or empty — fall back to local generator
-      // rather than showing nothing.
-      console.warn(`No questions returned from Firestore for ${chapId}; using local fallback.`);
-    }
-
-    // All other chapters (and any Firestore fallback above) use the local
-    // procedural generator directly.
-    return this.fallbackGenerate(subjId, chapId, level, qCount);
+    return window.subjectPractice(chapId,level,qCount);
   },
 
   shuffleArray(arr) {
@@ -10367,6 +10354,12 @@ function loadLevels(navOpts) {
     let starsHtml = isUnl ? `<span class="mini-stars">${[1,2,3].map(n => `<span class="${n <= earned ? 'on' : ''}">★</span>`).join('')}</span>` : '';
     btn.className = `level-btn ${isUnl ? 'unlocked' : 'locked'}${i === justUnlockedIdx ? ' just-unlocked' : ''}`;
     btn.innerHTML = `Lvl ${i} <span class="lbl">${isUnl ? (i === maxUnl && earned === 0 ? '★ New' : '▶ Play') : '🔒 Locked'}</span>${starsHtml}`;
+    if(!arena){
+      const chapter=state.curChap.id;
+      const info=document.createElement('small');
+      btn.appendChild(info);
+      window.subjectLevelSize(chapter,i).then(n=>{if(n)info.textContent=n+(n===1?' question':' questions');});
+    }
     if(arena && isUnl && i<maxUnl){
       const best=arenaBest(state.curChap.id,i);
       btn.innerHTML='Lvl '+i+'<span class="lbl">Completed</span><small>'+(best===null?'Reattempt':'Best '+best+'/300')+'</small>'+starsHtml;
@@ -10378,11 +10371,14 @@ function loadLevels(navOpts) {
 }
 
 /* ================= GAMEPLAY ================= */
+let gameRequest=0;
 async function startGame() {
   if(state.curSubj.id==='mixed' && state.curLvl < state.progress[state.curChap.id]?.maxUnlocked){
     const best=arenaBest(state.curChap.id,state.curLvl);
     if(!confirm('Reattempt '+state.curChap.name+' level '+state.curLvl+'? '+(best===null?'':'Your best is '+best+'/300. ')+'Only the highest score counts.'))return;
   }
+  const request=++gameRequest;
+  document.getElementById('qFeedback').style.display='none';
   state.qIdx = 0;
   state.answered = false;
   state.hearts = LEVEL_MAX_HEARTS;
@@ -10411,8 +10407,9 @@ async function startGame() {
   } catch (error) {
     console.error("Question generation failed:", error);
   }
+  if(request!==gameRequest)return;
   if (!questions || questions.length === 0) {
-    document.getElementById('qText').innerHTML = `<span style="color:#e55;">Couldn't load questions. Please check your connection and try again.</span>`;
+    document.getElementById('qText').innerHTML = `<span style="color:#e55;">Could not load this set. Check your connection. <button class="btn ghost" onclick="startGame()">Retry</button></span>`;
     return;
   }
   state.currentQuestions = questions;
@@ -10971,6 +10968,8 @@ function renderQuestion() {
   let qData = state.currentQuestions[state.qIdx];
   document.getElementById('qTag').textContent = `${state.curChap.name} · Level ${state.curLvl} · Q${state.qIdx+1}`;
   
+  if(qData.challenge)document.getElementById('qTag').textContent+=' / Advanced practice';
+  else if(qData.paper)document.getElementById('qTag').textContent+=' / '+qData.paper;
   // Use innerHTML so img tags and HTML-based LaTeX render properly
   document.getElementById('qText').innerHTML = qData.q;
 
@@ -11139,10 +11138,24 @@ function handleAnswer(selIdx, btnNode) {
       fb.className = 'feedback show bad';
       AudioSys.fail();
       if(window.DB_Engine) window.DB_Engine.syncPlayerScore(state.explorerName, state.xp);
-      setTimeout(() => showFailOverlay(), 1000);
+      const finish=document.createElement('button');
+      finish.className='btn ghost';
+      finish.textContent='Continue';
+      finish.onclick=showFailOverlay;
+      fb.appendChild(finish);
     }
-    typesetMath(fb);
   }
+  if(!state.levelCorrectCount && state.qIdx+1===state.currentQuestions.length && state.hearts>0){
+    document.querySelector('#qNextRow button').textContent='Try level again';
+  }
+  fb.style.display='block';
+  if(qData.exp){
+    const solution=document.createElement('div');
+    solution.style.cssText='text-align:left;line-height:1.7;margin-top:14px;overflow-x:auto;color:var(--parchment)';
+    solution.innerHTML='<strong>Worked solution</strong><br>'+qData.exp;
+    fb.appendChild(solution);
+  }
+  typesetMath(fb);
 
   // Phase 2A: auto-queue for revision after errors or requests for multiple hints
   addToRevisionQueue(qData, hintsUsedCount, !isCorrect);
@@ -12646,6 +12659,10 @@ function playScoreAnimation(pct) {
 }
 
 function nextQuestion() {
+  if(state.qIdx+1===state.currentQuestions.length && !state.levelCorrectCount){
+    startGame();
+    return;
+  }
   state.qIdx++;
   if(state.qIdx >= state.currentQuestions.length) levelComplete();
   else { updateGameHud(); renderQuestion(); }
