@@ -174,7 +174,7 @@
       play.disabled=true;
       try{
         const today=indiaDay(),all=await getAdvancedManifest();
-        const pool=all.filter(q=>q.subject===['math','physics','chemistry'][today%3]&&q.answer);
+        const pool=all.filter(q=>q.subject===['math','physics','chemistry'][today%3]&&q.answer&&!q.gradingReview);
         if(pool.length<5)throw Error();
         const set=Array.from({length:5},(_,i)=>pool[(Math.floor(today/3)*5+i)%pool.length]);
         if(!play.isConnected||!dialog.open)return;
@@ -434,7 +434,7 @@
     if(!qs.length){panel.textContent='Questions unavailable. Try the original paper.';return;}
     const total=(qs[0].year>=2025?25:30)*(scope==='full'?3:1);
     panel.setAttribute('aria-live','polite');
-    panel.innerHTML='<p>'+qs.length+' of '+total+' questions · '+qs.filter(q=>q.answer).length+' graded · '+(entry.publisher==='ALLEN'?'ALLEN · ':entry.memory?'Memory-based paper · ':'')+(entry.nta?(qs[0].solutionReference?'NTA key · Paper Path solutions':'NTA answer key · AI explanations on request'):'Publisher answers and solutions')+'</p><button type="button" class="hub-primary">Attempt questions</button>';
+    panel.innerHTML='<p>'+qs.length+' of '+total+' questions · '+qs.filter(q=>q.answer&&!q.gradingReview).length+' graded · '+(entry.publisher==='ALLEN'?'ALLEN · ':entry.memory?'Memory-based paper · ':'')+(entry.nta?(qs[0].solutionSteps?'NTA key and worked solutions':qs[0].solutionReference?'NTA key · Paper Path solutions':'NTA answer key · AI explanations on request'):'Publisher answers and solutions')+'</p><button type="button" class="hub-primary">Attempt questions</button>';
     panel.querySelector('button').onclick=()=>{el('jeeLibraryDialog').close();runVisualPractice(qs,row.title);};
   }
   async function scanPicker(year,subject,current) {
@@ -527,11 +527,44 @@
     }
   }
   function addWorkedSolution(container,q) {
+    if(q.solutionSteps?.length || q.reviewNote){
+      const block=document.createElement('details'),summary=document.createElement('summary');
+      block.style.cssText='margin:14px 0;padding:14px;background:#f4f7fc;color:#16263e;border:1px solid #b7cae5;border-radius:12px;line-height:1.65;overflow-wrap:anywhere;text-align:left';
+      summary.textContent=q.reviewNote?'Answer review':q.gradingReview?'Worked solution and key discrepancy':'Worked solution';
+      summary.style.cssText='font-weight:700;cursor:pointer';
+      block.open=Boolean(q.answer&&!q.gradingReview);
+      block.append(summary);
+      if(q.gradingReview){
+        const key=document.createElement('p');
+        key.textContent='Published NTA key: '+q.answer+' (excluded from scoring)';
+        block.append(key);
+      }
+      if(q.solutionSteps){
+        const list=document.createElement('ol');
+        list.style.paddingLeft='1.5em';
+        for(const step of q.solutionSteps){
+          const item=document.createElement('li');item.textContent=step;
+          item.style.marginBlock='10px';list.append(item);
+        }
+        block.append(list);
+      }
+      if(q.reviewNote){
+        const note=document.createElement('p');note.textContent=q.reviewNote;block.append(note);
+      }
+      const src=q.reviewSource||q.keySource;
+      if(src?.startsWith('https://')){
+        const link=document.createElement('a');
+        link.href=src;link.rel='noopener noreferrer';link.target='_blank';link.style.color='#194ba0';
+        link.textContent=q.reviewSource?'Compare source':'NTA final key';block.append(link);
+      }
+      container.append(block);
+      if(q.solutionSteps)return;
+    }
     if(q.questionBytes&&!q.solutionBytes)return;
     if(q.solutionBytes){
       const details=document.createElement('details'),label=document.createElement('summary'),body=document.createElement('div');
       details.className='advanced-images';label.style.cssText='cursor:pointer;color:#16263e;background:white;padding:12px';
-      label.textContent='View printed solution';
+      label.textContent=q.reviewNote?'Printed solution (may differ from review)':'View printed solution';
       details.append(label,body);container.append(details);
       details.ontoggle=()=>{if(details.open&&!body.textContent&&!body.firstChild)showExcerpt(body,q,q.solutionBytes,'solution '+q.number);};
       return;
@@ -637,7 +670,7 @@
       if (current !== requestId || token !== generation) return;
       if (docs.some(d=>!d?.questions?.length)) { status.textContent='Paper unavailable. Please retry.'; return; }
       visualSet = docs.flatMap((d,i)=>d.questions.map(q=>({...q,bankDoc:row.key+'_'+ids[i]}))).sort((a,b)=>a.number-b.number);
-      status.innerHTML='<p>'+visualSet.length+' questions · '+visualSet.filter(q=>q.answer).length+' with answer keys</p><button type="button" class="hub-primary" data-start-visual>Attempt shift</button>';
+      status.innerHTML='<p>'+visualSet.length+' questions · '+visualSet.filter(q=>q.answer&&!q.gradingReview).length+' with answer keys</p><button type="button" class="hub-primary" data-start-visual>Attempt shift</button>';
     }
     el('mainShift').onchange = el('mainScope').onchange = loadShift;
     await loadShift();
@@ -771,7 +804,7 @@
     return 'pyq:v2:'+encodeURIComponent(window.firebase?.auth?.()?.currentUser?.uid||state.explorerName||'guest')+':';
   }
   function paperKey(questions,title){
-    const signature=JSON.stringify([title,questions.map(q=>[q.id,q.subject,q.paper,q.number,q.answer,q.images[0]])]);
+    const signature=JSON.stringify([title,questions.map(q=>[q.id,q.subject,q.paper,q.number,q.reviewNote?'':q.answer,q.images[0]])]);
     let hash=2166136261;
     for(let i=0;i<signature.length;i++)hash=Math.imul(hash^signature.charCodeAt(i),16777619);
     return paperOwner()+(hash>>>0);
@@ -787,7 +820,26 @@
     if(!progress||!last.questions[progress.index])return;
     const card=document.createElement('div');card.id='lastPyq';card.className='pyq-return';
     card.innerHTML='<div><strong>Continue where you left off</strong><br>'+esc(last.title)+' · '+esc(last.questions[progress.index].subject)+' · Question '+(progress.index+1)+' of '+last.questions.length+'</div><button class="hub-primary">Continue</button>';
-    card.querySelector('button').onclick=()=>{el('jeeLibraryDialog').close();runVisualPractice(last.questions,last.title,true);};
+    card.querySelector('button').onclick=async event=>{
+      const button=event.currentTarget,library=el('jeeLibraryDialog');
+      button.disabled=true;
+      let questions=last.questions;
+      try{
+        const docs=new Set(questions.map(q=>q.bankDoc).filter(id=>/^c202[1-5]_/.test(id)));
+        if(docs.size){
+          const fresh=new Map();
+          await Promise.all([...docs].map(async id=>{
+            const doc=await fetchExpandedPyqDoc(id);
+            for(const q of doc?.questions||[])fresh.set(q.id,{...q,bankDoc:id});
+          }));
+          const updated=questions.map(q=>fresh.get(q.id)||q);
+          if(paperKey(updated,last.title)===last.key)questions=updated;
+        }
+      }catch{/* Retain the saved paper offline. */}
+      button.disabled=false;
+      if(!library.open||!card.isConnected||paperKey(questions,last.title)!==last.key)return;
+      library.close();runVisualPractice(questions,last.title,true);
+    };
     el('librarySubjects').before(card);
   }
   window.refreshLastPyq=showLastPaper;
@@ -813,6 +865,9 @@
     }
     const responses=new Map(prior?.responses),drafts=new Map(prior?.drafts);
     const corrected=new Set(prior?.corrected);
+    questions.forEach((q,i)=>{
+      if(q.gradingReview){responses.delete(i);corrected.delete(i);}
+    });
     let retrying=prior?.retrying===true,retryDraft=prior?.retryDraft;
     const marks=new Set(prior?.marks),visited=new Set(prior?.visited);
     let index=prior?.index||0,selected=new Set(),checked=false,expanded=false,stored=false;
@@ -847,7 +902,7 @@
       const all=questions.map((q,i)=>i);
       const missed=all.filter(i=>responses.has(i)&&!responses.get(i).right);
       const retry=missed.filter(i=>!corrected.has(i));
-      const pending=all.filter(i=>questions[i].answer&&questions[i].type!=='unknown'&&!responses.has(i));
+      const pending=all.filter(i=>questions[i].answer&&!questions[i].gradingReview&&questions[i].type!=='unknown'&&!responses.has(i));
       const correct=responses.size-missed.length;
       const ungraded=questions.length-responses.size-pending.length;
       dialog.innerHTML='<div class="library-shell paper-review"><header class="library-header"><div><div class="hub-kicker">'+esc(title)+'</div><h2>Paper review</h2></div><button class="hub-outline" data-close>Save &amp; close</button></header>'+
@@ -886,7 +941,7 @@
       visited.add(index);
       selected = new Set(); checked = false;
       const saved=!retry&&responses.get(index);
-      const q = questions[index], keyed = Boolean(q.answer) && q.type !== 'unknown';
+      const q = questions[index], keyed = Boolean(q.answer) && !q.gradingReview && q.type !== 'unknown';
       dialog.innerHTML = '<div class="library-shell"><header class="library-header"><div><div class="hub-kicker">' + esc(title) +
         (q.paper ? ' · Paper ' + q.paper : '') + '</div><h2>Question ' + (index+1) + ' / ' + questions.length +
         '</h2></div><button type="button" class="hub-outline" data-close>Close ×</button></header>' +
@@ -899,7 +954,7 @@
           ? '<label>Numerical answer <input id="visualNumber" type="text" inputmode="decimal"></label>'
           : ['A','B','C','D'].map(a => '<button type="button" class="hub-outline" data-answer="' + a + '" aria-pressed="false">' + a + (q.publisher?' · '+('ABCD'.indexOf(a)+1):'') + '</button>').join('')) +
           '</div><button type="button" class="hub-primary" data-check>Check answer</button>'
-          : '<p class="library-note">Self-study · No verified answer key is available for this question.</p>') +
+          : '<p class="library-note">Self-study · This question is excluded from scoring.</p>') +
         '<div id="visualFeedback" role="status"></div><div class="advanced-answer">' +
         '<button type="button" class="hub-outline" data-prev ' + (index === 0 ? 'disabled' : '') + '>Previous</button>' +
         '<button type="button" class="hub-outline" data-next>' + (index === questions.length-1 ? 'Done' : 'Next') + '</button>' +

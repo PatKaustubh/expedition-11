@@ -41,3 +41,19 @@ test('Converted questions have subject-specific keys and local media',()=>{
  }
  assert(ids.size>=7965);
 });
+
+test('August keys and dispute reviews carry evidence',()=>{
+ const questions=Object.values(require('../pyq-archive/convertedIndex.json')).flatMap(row=>
+   Object.keys(row.subjects).flatMap(subject=>require('../pyq-archive/'+row.key+'_'+subject+'.json').questions));
+ const august=questions.filter(q=>q.id.startsWith('c2021_nta'));
+ assert.equal(august.length,270);
+ assert.equal(august.filter(q=>q.gradingReview).length,10);
+ for(const q of august){
+   assert(q.solutionSteps.length>=2 && q.solutionSteps.every(step=>step.trim()));
+   assert(q.ntaId && q.keySource.startsWith('https://nta.ac.in/'));
+ }
+ const reviews=questions.filter(q=>q.reviewNote);
+ assert.equal(reviews.length,40);
+ for(const q of reviews)assert.equal(new URL(q.reviewSource).protocol,'https:');
+ assert.deepEqual(reviews.filter(q=>q.answer).map(q=>q.id).sort(),['c2022_0726_2-chemistry20','c2022_0728_2-physics16']);
+});

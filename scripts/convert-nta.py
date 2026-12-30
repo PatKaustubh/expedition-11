@@ -42,7 +42,16 @@ for year,rows in json.loads((A/'ntaSupplements.json').read_text()).items():
    out.mkdir(exist_ok=True)
    path=out/(s+str(n)+'.jpg');panel.save(path,quality=95)
    bank.setdefault(s,[]).append(dict(id=name+'-'+s+str(n),number=n,subject=s,paperTitle=row['title'],year=int(year),answer=a,type='single' if n<=20 else 'numeric',images=['/'+path.as_posix()],source=url,keySource=ku+'#page='+str(page+1),ntaId=qid))
-  for s,qs in bank.items():(A/(name+'_'+s+'.json')).write_text(json.dumps(dict(questions=qs),separators=(',',':')))
+  for s,qs in bank.items():
+   dest=A/(name+'_'+s+'.json')
+   if dest.exists():
+    previous={q['ntaId']:q for q in json.loads(dest.read_text(encoding='utf8'))['questions']}
+    for q in qs:
+     saved=previous[q['ntaId']]
+     if saved['answer']!=q['answer']:raise ValueError('Recheck solution for '+q['id'])
+     for field in ('solutionSteps','gradingReview','solutionReference','solutionNumber'):
+      if field in saved:q[field]=saved[field]
+   dest.write_text(json.dumps(dict(questions=qs),ensure_ascii=False,separators=(',',':')),encoding='utf8')
   index[row['title']]=dict(key=name,subjects={s:30 for s in bank},nta=True)
   print(name,len(ids))
 (A/'convertedIndex.json').write_text(json.dumps(index,separators=(',',':')))
