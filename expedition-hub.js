@@ -748,11 +748,15 @@
   function arenaImage(path,alt,lazy=true){
     return '<img '+(lazy?'loading="lazy" ':'')+'src="'+esc(path)+'" alt="'+esc(alt)+'" style="display:block;background:white;width:100%;max-width:820px;height:auto;margin:8px auto">';
   }
-  async function arenaPaper(chapter,level){
+  async function arenaPaper(chapter,level,version=2){
     const index=(Number(chapter.split('_').pop())-1)*15+level-1;
-    const data=(await loadLocalBank())._arenaV1?.[index];
+    const bank=await loadLocalBank();
+    const data=bank._arenaV1?.[index];
+    // Historical attempts must resolve to the exact questions originally graded.
+    if(version===2&&!bank._arenaV2Changes)throw Error('Refresh to load updated papers');
     if(data?.length!==75)throw Error('Missing paper');
     return data.map((item,i)=>{
+      if(version===2)item=bank._arenaV2Changes[index*75+i]??item;
       const [id,path,key,type,solutions,source,steps]=item;
       const subject=subjects[i%3].name;
       const advanced=id.startsWith('adv-');

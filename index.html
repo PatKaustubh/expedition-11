@@ -11792,9 +11792,9 @@ function buildJeeReportHtml(correctCount, incorrectCount, qCount, accuracyPct, q
 async function viewMockAttempt(mockId) {
   let entry = (state.mockHistory || []).find(h => h.id === mockId);
   if (!entry) return;
-  if(entry.arenaVersion===1){
+  if(entry.arenaVersion===1||entry.arenaVersion===2){
     try{
-      const paper=await window.arenaPaper(entry.chapId,entry.level);
+      const paper=await window.arenaPaper(entry.chapId,entry.level,entry.arenaVersion);
       entry={...entry,name:entry.name+' · Level '+entry.level,questions:paper.map((q,i)=>arenaReview(q,i,entry.picks[i],entry.times[i]))};
     }catch{alert('Reconnect to open the saved paper.');return;}
   }
@@ -11917,7 +11917,7 @@ function submitJeeExam() {
       date: new Date().toISOString(),
       score, maxScore, accuracyPct,
       correctCount, incorrectCount, unattempted: qCount - correctCount - incorrectCount,
-      level, arenaVersion:1, picks:state.qSelected.slice(), times:questionReports.map(q=>q.timeSpentSec)
+      level, arenaVersion:2, picks:state.qSelected.slice(), times:questionReports.map(q=>q.timeSpentSec)
     });
     doSave();
   }

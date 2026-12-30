@@ -57,9 +57,27 @@ test('August keys and dispute reviews carry evidence',()=>{
  for(const q of reviews)assert.equal(new URL(q.reviewSource).protocol,'https:');
  assert.deepEqual(reviews.filter(q=>q.answer).map(q=>q.id).sort(),['c2022_0726_2-chemistry20','c2022_0728_2-physics16']);
 });
-test('45 Arena papers use unique scans, balanced subjects and genuine Advanced questions',()=>{
+for(const version of [1,2])test('45 Arena papers use unique scans, balanced subjects and genuine Advanced questions v'+version,async()=>{
  const crypto=require('node:crypto'),seen=new Set(),hashes=new Set();
- const papers=require('../jee-practice-bank.json')._arenaV1;
+ const bank=require('../jee-practice-bank.json');
+ const changes=bank._arenaV2Changes;
+ assert.equal(Object.keys(changes).length,154);
+ const originals=new Set(bank._arenaV1.flat().map(q=>q[0]));
+ for(const [slot,q] of Object.entries(changes)){
+   assert(Number.isInteger(+slot)&&slot>=0&&slot<3375);
+   assert(!originals.has(q[0]));
+ }
+ const papers=bank._arenaV1.map((paper,j)=>paper.map((q,i)=>version===1?q:changes[j*75+i]??q));
+ const js=fs.readFileSync('expedition-hub.js','utf8');
+ const render=new Function('loadLocalBank','subjects','esc',js.slice(js.indexOf('function arenaImage('),js.indexOf('window.arenaPaper='))+';return arenaPaper')(
+   async()=>bank,[{},{},{}],String);
+ for(const [j,paper] of papers.entries()){
+   const args=['mixed_'+(1+Math.floor(j/15)),j%15+1];
+   const expected=paper.map(q=>[q[0],q[2]]);
+   const keys=questions=>questions.map(q=>[q.id,q.key]);
+   assert.deepEqual(keys(await render(...args,version)),expected);
+   if(version===2)assert.deepEqual(keys(await render(...args)),expected);
+ }
  const archive=new Map();
  for(const name of fs.readdirSync('pyq-archive').filter(s=>/^(advanced_|c202).*\.json$/.test(s))){
    for(const q of require('../pyq-archive/'+name).questions)archive.set(q.id,q);
