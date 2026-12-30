@@ -794,11 +794,12 @@
     let items=levels[level-1];
     if(library){
       const pool=level===15?levels.slice(10):levels.slice(0,10);
-      items=Factory.shuffleArray(pool.flat()).sort((a,b)=>Number(!!b.challenge)-Number(!!a.challenge));
+      const distinct=new Map(pool.flat().map(x=>[Array.isArray(x)?x[1]:x.q,x]));
+      items=Factory.shuffleArray([...distinct.values()]).sort((a,b)=>Number(!!b.challenge)-Number(!!a.challenge));
     }
     const qs=await Promise.all(items.slice(0,count).map(subjectItem));
     shuffleFoundationOptions(qs);
-    return Factory.shuffleArray(qs);
+    return qs;
   }
   window.subjectPractice=subjectPractice;
   window.subjectLevelSize=async (chapter,level)=>(await loadLocalBank())._subjectLevels?.[chapter]?.[level-1]?.length;

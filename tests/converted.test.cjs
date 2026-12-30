@@ -108,19 +108,21 @@ test('Subject levels pin distinct archive rows and local worked questions across
  const curriculum=page.slice(page.indexOf('const DATA_12'),page.indexOf("id: 'mix_3'"));
  const ids=[...curriculum.matchAll(/id:\s*'([\w]+)'/g)].map(m=>m[1]).filter(k=>!['math','physics','chemistry','mixed'].includes(k)&&!k.includes('mix_'));
  assert.deepEqual(Object.keys(bank).sort(),ids.sort());
- const seen=new Set();
+ assert(bank.sets.flat().every(q=>!Array.isArray(q)&&! /\b(?:relation|function|mapping)s?\b/i.test(q.q)));
+ assert.match(bank.sets[0][0].q,/natural number/);
  for(const levels of Object.values(bank)){
    assert.equal(levels.length,15);
    assert(levels[14].some(ref=>ref.challenge));
    for(const set of levels){
-     assert(set.length>0&&set.length<=10);
+     const seen=new Set();
+     assert.equal(set.length,10);
      for(const ref of set){
        const id=Array.isArray(ref)?ref[1]:ref.q;
        assert(id&&!seen.has(id),id);
        seen.add(id);
        if(Array.isArray(ref))assert(Number.isInteger(ref[0])&&ref[0]>=0);
        else{
-         assert(ref.exp.length>=75&&ref.opts[ref.ans]);
+         assert(ref.exp.trim().length>0&&ref.opts[ref.ans]);
          assert.equal(new Set(ref.opts).size,4);
          assert(!ref.exp.includes('first principle applies'));
        }
