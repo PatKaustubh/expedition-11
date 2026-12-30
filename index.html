@@ -4519,7 +4519,7 @@ let state = {
 let timerInt = null;
 let activeReports = []; 
 let liveLeaderboard = [];
-let leaderboardMode = 'alltime'; // 'alltime' | 'weekly'
+let leaderboardMode = 'alltime'; // 'alltime' | 'weekly' | 'confidence' | 'improvement'
 
 // Call alongside every XP gain (not spends) to keep the weekly total in sync.
 // Rolls over to 0 automatically the first time it's called in a new week.
@@ -5771,6 +5771,24 @@ function renderLeaderboard() {
   };
 
   buildRows(listEl);
+  const n = sorted.length;
+  const countText = `👥 ${n} player${n === 1 ? '' : 's'} online`;
+  const countEl = document.getElementById('playerCountBadge');
+  if (countEl) countEl.textContent = countText;
+  const countPopupEl = document.getElementById('playerCountBadgePopup');
+  if (countPopupEl) countPopupEl.textContent = countText;
+
+  const selected = {alltime:'lbTabAll', weekly:'lbTabWeek', confidence:'lbTabConfidence', improvement:'lbTabImprovement'}[leaderboardMode];
+  document.querySelectorAll('#lbTabRow .lb-tab').forEach(tab=>{
+    const active = tab.id === selected;
+    tab.classList.toggle('active',active);
+    tab.setAttribute('aria-pressed',String(active));
+  });
+  if (leaderboardMode === 'confidence' || leaderboardMode === 'improvement') {
+    document.getElementById('leaderboardInactiveWrap').style.display = 'none';
+    return leaderboardMode === 'confidence' ? renderLeaderboardConfidenceView() : renderLeaderboardImprovementView();
+  }
+
   // The popup list sits directly under the top-3 chart, so it starts at
   // rank #4 instead of repeating the same three names the chart already shows.
   if (popupEl) buildRows(popupEl, 3);
@@ -5790,12 +5808,7 @@ function renderLeaderboard() {
     }
   }
 
-  const n = sorted.length;
-  const countText = `👥 ${n} player${n === 1 ? '' : 's'} online`;
-  const countEl = document.getElementById('playerCountBadge');
-  if (countEl) countEl.textContent = countText;
-  const countPopupEl = document.getElementById('playerCountBadgePopup');
-  if (countPopupEl) countPopupEl.textContent = countText;
+
 }
 
 function renderLbTop3Chart(sorted, useWeekly) {
@@ -5827,10 +5840,6 @@ function toggleInactiveLeaderboard() {
 // chance to place near the top instead of always trailing veteran totals).
 function setLeaderboardMode(mode) {
   leaderboardMode = mode;
-  const tabAll = document.getElementById('lbTabAll');
-  const tabWeek = document.getElementById('lbTabWeek');
-  if (tabAll) tabAll.classList.toggle('active', mode === 'alltime');
-  if (tabWeek) tabWeek.classList.toggle('active', mode === 'weekly');
   renderLeaderboard();
 }
 
@@ -6017,10 +6026,9 @@ function openResetModal() { document.getElementById('resetModal').classList.add(
 function closeResetModal() { document.getElementById('resetModal').classList.remove('show'); }
 
 function openLeaderboardPopup() {
+  renderLeaderboardExtendedTabs();
   renderLeaderboard();
   document.getElementById('leaderboardPopup').classList.add('show');
-  // Phase 2C: inject Confidence + Improvement tabs once
-  if (typeof renderLeaderboardExtendedTabs === 'function') renderLeaderboardExtendedTabs();
 }
 function closeLeaderboardPopup() { document.getElementById('leaderboardPopup').classList.remove('show'); }
 function openResolutionsPopup() { renderResolutionsInbox(); document.getElementById('resolutionsPopup').classList.add('show'); }
@@ -11488,21 +11496,18 @@ function renderLeaderboardExtendedTabs() {
   confTab.className = 'lb-tab';
   confTab.id = 'lbTabConfidence';
   confTab.textContent = '🎯 Confidence';
-  confTab.onclick = () => renderLeaderboardConfidenceView();
+  confTab.onclick = () => setLeaderboardMode('confidence');
   tabRow.appendChild(confTab);
 
   const impTab = document.createElement('button');
   impTab.className = 'lb-tab';
   impTab.id = 'lbTabImprovement';
   impTab.textContent = '📈 Improvement';
-  impTab.onclick = () => renderLeaderboardImprovementView();
+  impTab.onclick = () => setLeaderboardMode('improvement');
   tabRow.appendChild(impTab);
 }
 
 function renderLeaderboardConfidenceView() {
-  document.querySelectorAll('.lb-tab').forEach(t => t.classList.remove('active'));
-  const tab = document.getElementById('lbTabConfidence');
-  if (tab) tab.classList.add('active');
   const listEl = document.getElementById('leaderboardPopupList');
   const top3El = document.getElementById('lbTop3Chart');
   if (top3El) top3El.innerHTML = '';
@@ -11556,9 +11561,6 @@ function renderLeaderboardConfidenceView() {
 window.renderLeaderboardConfidenceView = renderLeaderboardConfidenceView;
 
 function renderLeaderboardImprovementView() {
-  document.querySelectorAll('.lb-tab').forEach(t => t.classList.remove('active'));
-  const tab = document.getElementById('lbTabImprovement');
-  if (tab) tab.classList.add('active');
   const listEl = document.getElementById('leaderboardPopupList');
   const top3El = document.getElementById('lbTop3Chart');
   if (top3El) top3El.innerHTML = '';
