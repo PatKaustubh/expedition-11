@@ -454,47 +454,48 @@
       get('[data-dismiss]').onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();draw();dlg.showModal();
     };
   }
-  const reading=new Map();
-  async function readScan(q,choices){
-    const pages=await Promise.all(q.images.map(async (path,i)=>{
-      const region=q.regions?.[i], image=new Image();
-      const url=new URL(region?region[0]:path,location.href);
-      if(url.origin!==location.origin||!/^\/(?:pyq-images|advanced-2025)\//.test(url.pathname))throw Error();
-      let local;
-      if(q.questionBytes){
-        const [offset,size]=q.questionBytes;
-        const r=await fetch(url,{headers:{Range:'bytes='+offset+'-'+(offset+size-1)}});
-        if(!r.ok)throw Error();
-        const bytes=await r.blob();
-        local=URL.createObjectURL(bytes.size===size?bytes:bytes.slice(offset,offset+size));
-      }
-      try{image.src=local||url.href;await image.decode();}
-      finally{if(local)URL.revokeObjectURL(local);}
-      return [image,...(region?region.slice(1):[0,0,image.naturalWidth,image.naturalHeight])];
-    }));
-    const canvas=document.createElement('canvas');
-    const width=Math.max(...pages.map(p=>p[3])),height=pages.reduce((n,p)=>n+p[4],0);
-    const scale=Math.min(1,1600/width,2400/height);
-    canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
-    const ctx=canvas.getContext('2d');
-    ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.scale(scale,scale);
-    let top=0;
-    for(const [image,x,y,w,h] of pages){ctx.drawImage(image,x,y,w,h,0,top,w,h);top+=h;}
-    const jpeg=canvas.toDataURL('image/jpeg',.92).split(',')[1];
-    const res=await fetch('/api/ai-explain',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({mode:'transcribe',choices,jpeg}),signal:AbortSignal.timeout(35000)});
-    if(!res.ok)throw Error();
-    return res.json();
-  }
   function textQuestion(q,source,buttons,zoom){
-    const choices=['single','multiple'].includes(q.type);
-    const id='jeeText1:'+q.id+':'+choices;
-    const holderContainsSource=()=>source.isConnected;
-    const panel=document.createElement('section');
+    const data=q.transcript;
+    if(!data?.stem)return;
+    const {stem,options,diagram,status}=data;
+    const draft=status==='draft'||status==='clipped';
+    const panel=document.createElement(draft?'details':'section');
     panel.className='question-transcript';
-    const content=document.createElement('div'), toggle=document.createElement('button');
+    if(draft){
+      const summary=document.createElement('summary');
+      summary.textContent=status==='clipped'?'Partial text · original clipped':'Text preview · unverified OCR';
+      panel.append(summary);
+    }
+    const content=document.createElement('div');
+    content.textContent=stem;
+    panel.append(content);
+    source.before(panel);
+    if(!draft&&buttons.length===4&&options.length===4){
+      buttons.forEach((button,i)=>{
+        button.textContent='ABCD'[i]+'. '+options[i];
+        button.classList.add('text-choice');
+      });
+    }else{
+      options.forEach((value,i)=>{
+        const line=document.createElement('div');
+        line.textContent='ABCD'[i]+'. '+value;
+        content.append(line);
+      });
+    }
+    if(draft){
+      const note=document.createElement('small');
+      note.textContent='Use the scan for grading. Symbols and answer choices may be incomplete.';
+      panel.insertBefore(note,content);
+      return;
+    }
+    if(status==='reconstructed'){
+      const note=document.createElement('small');
+      note.textContent='Reconstructed from the scan and supporting material';
+      panel.append(note);
+    }
+    const toggle=document.createElement('button');
     toggle.type='button';toggle.className='hub-outline';
-    panel.append(content,toggle);source.before(panel);
+    panel.append(toggle);
     function original(show){
       source.style.display=show?'block':'none';
       if(zoom)zoom.style.display=show?'':'none';
@@ -502,44 +503,7 @@
       toggle.setAttribute('aria-expanded',String(show));
     }
     toggle.onclick=()=>original(source.style.display==='none');
-    original(false);
-    async function render(){
-      content.textContent='Reading question…';
-      try{
-        let data,cache;
-        const url='/__question_text__/'+encodeURIComponent(id);
-        try{cache=await caches.open('expedition-transcripts');data=await (await cache.match(url))?.json();}catch{}
-        if(!data){
-          if(!reading.has(id))reading.set(id,readScan(q,choices).finally(()=>reading.delete(id)));
-          data=await reading.get(id);
-          if(cache)cache.put(url,Response.json(data)).catch(()=>{});
-        }
-        if(!panel.isConnected||!holderContainsSource())return;
-        const {stem,options,diagram}=data;
-        content.textContent=stem;
-        const note=document.createElement('small');
-        note.textContent='Automatic transcription · Check symbols against the original';
-        content.append(note);
-        if(diagram)original(true);
-        if(buttons.length===4&&options.length===4){
-          buttons.forEach((button,i)=>{
-            button.textContent='ABCD'[i]+'. '+options[i];
-            button.classList.add('text-choice');
-            typesetMath(button);
-          });
-        }else if(options.length){
-          options.forEach((value,i)=>{const line=document.createElement('div');line.textContent='ABCD'[i]+'. '+value;content.append(line);});
-        }
-        typesetMath(content);
-      }catch{
-        original(true);
-        content.textContent='Text unavailable. ';
-        const retry=document.createElement('button');
-        retry.className='hub-outline';retry.textContent='Retry text';retry.onclick=render;
-        content.append(retry);
-      }
-    }
-    render();
+    original(diagram);
   }
   window.arenaText=(q,holder,grid)=>{
     const img=holder.querySelector('img');
@@ -879,7 +843,7 @@
       const opts=type==='single'?['A','B','C','D']:[];
       const exp=solutions?.length?solutions.map(src=>arenaImage(src,'Worked solution')).join(''):
         steps?.length?steps.map(esc).join('<br>'):'<a target="_blank" rel="noopener" href="'+esc(source)+'">Original paper</a> · Answer key only';
-      return {id,subject,difficulty,label,type,key,opts,ans:opts.indexOf(key),questionPath:path,solutions,source,steps,
+      return {id,subject,difficulty,label,type,key,opts,ans:opts.indexOf(key),questionPath:path,transcript:bank._arenaText?.[path],solutions,source,steps,
         q:arenaImage(path,label,false),exp};
     });
   }

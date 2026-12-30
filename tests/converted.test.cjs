@@ -130,3 +130,27 @@ test('Subject levels pin distinct archive rows and local worked questions across
    }
  }
 });
+test('Precomputed text uses original options in order and requires no inference during play',()=>{
+ const bank=require('../jee-practice-bank.json');
+ const js=fs.readFileSync('expedition-hub.js','utf8');
+ assert(!js.includes('readScan('));
+ for(const [i,original] of bank._arenaV1[0].entries()){
+  const row=bank._arenaV2Changes[i]||original;
+  const text=bank._arenaText[row[1]];
+  assert(text.stem&&text.options.length===4&&text.status!=='draft');
+ }
+ const seen=new Set();
+ for(const file of fs.readdirSync('pyq-archive').filter(n=>n.endsWith('.json'))){
+  const doc=JSON.parse(fs.readFileSync('pyq-archive/'+file));
+  for(const q of doc.questions||[]){
+    if(!q.images?.length)continue;
+    const t=q.transcript;
+    if(!t)continue;
+    seen.add(q.id);
+    assert(t.stem.trim()&&[0,4].includes(t.options.length));
+    if(t.status==='draft')assert(t.diagram);
+    if(q.images.length===1&&bank._arenaText[q.images[0]])assert.deepEqual(t,bank._arenaText[q.images[0]]);
+  }
+ }
+ assert(seen.size>11000);
+});
