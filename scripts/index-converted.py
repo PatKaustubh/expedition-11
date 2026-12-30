@@ -10,11 +10,11 @@ for p in sorted(A.glob('c202*.json')):
  title=qs[0]['paperTitle']
  entry=idx.setdefault(title,dict(key=key,subjects={},memory=key.startswith('c2025_pdf') and int(key.split('pdf')[1])<9))
  assert key==entry['key']
- if qs[0].get('questionBytes'):entry.update(memory=False,publisher='ALLEN')
+ if qs[0].get('questionBytes') and key.startswith('c2025_'):entry.update(memory=False,publisher='ALLEN')
  entry['subjects'][sub]=len(qs)
  tot[qs[0]['year']]+=len(qs)
  for q in qs:
-  assert q['subject']==sub and q['images'] and (q.get('steps') or q.get('worked') or q.get("ntaId")) and (q['answer'] or (q.get('solutionBytes') and q['type']=='unknown'))
+  assert q['subject']==sub and q['images'] and (q.get('steps') or q.get('worked') or q.get("ntaId") or q.get('solutionBytes') or (q.get('questionBytes') and q.get('exp'))) and (q['answer'] or (q.get('solutionBytes') and q['type']=='unknown'))
   if q.get("ntaId"):entry["nta"]=True
   if q.get("regions"):continue
   if len(q.get('steps',[]))>1:

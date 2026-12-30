@@ -434,7 +434,7 @@
     if(!qs.length){panel.textContent='Questions unavailable. Try the original paper.';return;}
     const total=(qs[0].year>=2025?25:30)*(scope==='full'?3:1);
     panel.setAttribute('aria-live','polite');
-    panel.innerHTML='<p>'+qs.length+' of '+total+' questions · '+(entry.publisher==='ALLEN'?qs.filter(q=>q.answer).length+' graded · ALLEN · ':entry.memory?'Memory-based paper · ':'')+(entry.nta?'NTA answer key · AI explanations on request':'Publisher answers and solutions')+'</p><button type="button" class="hub-primary">Attempt questions</button>';
+    panel.innerHTML='<p>'+qs.length+' of '+total+' questions · '+qs.filter(q=>q.answer).length+' graded · '+(entry.publisher==='ALLEN'?'ALLEN · ':entry.memory?'Memory-based paper · ':'')+(entry.nta?'NTA answer key · AI explanations on request':'Publisher answers and solutions')+'</p><button type="button" class="hub-primary">Attempt questions</button>';
     panel.querySelector('button').onclick=()=>{el('jeeLibraryDialog').close();runVisualPractice(qs,row.title);};
   }
   async function scanPicker(year,subject,current) {
@@ -505,7 +505,7 @@
     const [offset,size]=range,url=q.images[0];
     container.textContent='Loading '+label+'…';
     try{
-      if(!/^\/pyq-images\/converted\/jan25-[0-4]\.bin$/.test(url))throw Error();
+      if(!/^\/pyq-images\/converted\/(?:jan25-[0-4]|recovery)\.bin$/.test(url))throw Error();
       let bytes=wholePacks.get(url);
       if(!bytes){
         const response=await fetch(url,{headers:{Range:'bytes='+offset+'-'+(offset+size-1)}});
@@ -527,10 +527,11 @@
     }
   }
   function addWorkedSolution(container,q) {
+    if(q.questionBytes&&!q.solutionBytes)return;
     if(q.solutionBytes){
       const details=document.createElement('details'),label=document.createElement('summary'),body=document.createElement('div');
       details.className='advanced-images';label.style.cssText='cursor:pointer;color:#16263e;background:white;padding:12px';
-      label.textContent='View publisher solution · ALLEN';
+      label.textContent='View printed solution';
       details.append(label,body);container.append(details);
       details.ontoggle=()=>{if(details.open&&!body.textContent&&!body.firstChild)showExcerpt(body,q,q.solutionBytes,'solution '+q.number);};
       return;
@@ -931,7 +932,11 @@
       images.before(zoom);
       if(q.questionBytes)showExcerpt(images,q,q.questionBytes,'question '+q.number);
       if(q.regions)showRegions(dialog.querySelector('.advanced-images'),q.regions,'Question '+q.number);
-      if(!keyed)addWorkedSolution(el('visualFeedback'),q);
+      if(!keyed){
+        const feedback=el('visualFeedback');
+        if(q.exp){const note=document.createElement('p');note.textContent=q.exp;feedback.append(note);}
+        addWorkedSolution(feedback,q);
+      }
       dialog.querySelector('[data-close]').onclick = () => dialog.close();
       dialog.querySelector('[data-prev]').onclick = () => { if (index > 0) { index--; draw(); } };
       dialog.querySelector('[data-review]').onclick=review;
@@ -976,7 +981,7 @@
         checked = true;check.disabled=true;
         if (el('visualNumber')) el('visualNumber').disabled = true;
         feedback.className = 'visual-feedback ' + (right ? 'correct' : 'wrong');
-        feedback.textContent = (right ? 'Correct. ' : 'Incorrect. ') + 'Answer · ' + q.answer.replaceAll('|',' or ');
+        feedback.textContent = (right ? 'Correct. ' : 'Incorrect. ') + 'Answer · ' + q.answer.replaceAll('|',' or ').replaceAll(':',' to ');
         if (q.exp) {
           const note=document.createElement('p'); note.style.whiteSpace='pre-line';note.textContent=q.exp; feedback.append(note);
         }

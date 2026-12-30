@@ -11,7 +11,7 @@ test('Converted questions have subject-specific keys and local media',()=>{
     if(q.questionBytes){
       if(!packs.has(q.images[0]))packs.set(q.images[0],fs.readFileSync('.'+q.images[0]));
       const file=packs.get(q.images[0]);
-      for(const [start,len] of [q.questionBytes,q.solutionBytes]){
+      for(const [start,len] of [q.questionBytes,q.solutionBytes].filter(Boolean)){
         assert(start>=0&&len>0&&start+len<=file.length);
         assert.equal(file.toString('ascii',start,start+4),'RIFF');
         assert.equal(file.readUInt32LE(start+4)+8,len);
@@ -29,9 +29,9 @@ test('Converted questions have subject-specific keys and local media',()=>{
       if(bounds.length===2)assert(Number(bounds[0])<=Number(bounds[1]));
      }
     }
-    assert(q.images.length && ((q.ntaId && q.keySource && row.nta) || q.steps?.length || q.worked?.startsWith('https://')));
+    assert(q.images.length && ((q.ntaId && q.keySource && row.nta) || q.steps?.length || q.solutionBytes || (q.questionBytes&&q.exp?.length>100) || q.worked?.startsWith('https://')));
     for(const path of [...q.images,...q.steps||[]]){
-     if(q.questionBytes)assert.match(path,/^\/pyq-images\/converted\/jan25-[0-4]\.bin$/);
+     if(q.questionBytes)assert.match(path,/^\/pyq-images\/converted\/(?:jan25-[0-4]|recovery)\.bin$/);
      else if(q.regions)assert(path.startsWith('/pyq-images/scans/scan'+row.key.slice(1)+'/'));
      else assert(path.startsWith('/pyq-images/converted/'+row.key+'/'));
      assert(fs.statSync('.'+path).size>0);
@@ -39,5 +39,5 @@ test('Converted questions have subject-specific keys and local media',()=>{
    }
   }
  }
- assert(ids.size>=7833);
+ assert(ids.size>=7965);
 });
