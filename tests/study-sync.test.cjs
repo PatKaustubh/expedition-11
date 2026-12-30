@@ -36,3 +36,27 @@ test('Signed-in student can retry a failed sync and an old tab cannot replace ne
   window.studySync.begin(key);
   assert.equal(window.studySync.canSave(key),true);
 });
+
+test('an open dashboard cannot interrupt profile and PYQ restoration',()=>{
+  const page=fs.readFileSync(require.resolve('../index.html'),'utf8');
+  const refresh=page.slice(page.indexOf('function updateHomeStats()'),page.indexOf('function updateStats()'));
+  let receive,loads=0,updates=0;
+  const storage=new Map(),status={};
+  const user={uid:'test',isAnonymous:false};
+  const col={onSnapshot(_,next){receive=next;return ()=>{};}};
+  const firebase={auth:()=>({currentUser:user,onIdTokenChanged:f=>f(user)}),
+    firestore:()=>({collection:()=>({doc:()=>({collection:()=>col})})})};
+  const ctx={firebase,addEventListener(){},state:{xp:45},__lastKnownXpForActivity:0,
+    document:{addEventListener(){},getElementById:id=>id==='mainApp'?{style:{display:'block'}}:null,
+      querySelectorAll:q=>q.includes('data-cloud-status')?[status]:[]},
+    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
+    loadSave(){loads++;},updateStats(){updates++;throw Error('unavailable widget');},console:{warn(){}}};
+  ctx.window=ctx;
+  vm.runInNewContext(refresh+';'+fs.readFileSync(require.resolve('../study-sync.js'),'utf8'),ctx);
+  const doc=(id,obj)=>({id,data:()=>({data:JSON.stringify(obj),revision:'a',updated:{toMillis:()=>1}})});
+  receive({metadata:{},docs:[doc('profile',{xp:45}),doc('pyq_13',{progress:{index:12},title:'Paper',questions:[]})]});
+  assert.equal(loads,1);assert.equal(updates,1);
+  assert.equal(ctx.__lastKnownXpForActivity,45);
+  assert.equal(JSON.parse(storage.get('pyq:v2:test:13')).index,12);
+  assert.match(status.textContent,/Synced/);
+});

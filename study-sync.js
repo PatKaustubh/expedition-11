@@ -77,7 +77,11 @@
       }
       localStorage.setItem(profileKey,JSON.stringify(profile));
       loadSave();
-      if(document.getElementById('mainApp')?.style.display==='block')updateHomeStats();
+      // An optional dashboard widget must not interrupt the remaining PYQ restores.
+      if(document.getElementById('mainApp')?.style.display==='block'){
+        try{window.updateHomeStats?.();}
+        catch(error){console.warn('Dashboard refresh failed after restore',error.name);}
+      }
     }else if(id==='legacy'){
       localStorage.setItem(legacyKey,JSON.stringify(data));
     }else{
@@ -189,7 +193,9 @@
           resolve(true);
         }
         paint(s);
-      }catch(e){s.failed=true;s.error='Unable to restore progress on this browser';paint(s);resolve(false);}
+      }catch(e){s.failed=true;
+        s.error=e.name==='QuotaExceededError'?'Browser storage full. Free some space and retry sync.':'Unable to restore progress on this browser';
+        paint(s);resolve(false);}
     },error=>{
       if(session!==s)return;
       s.ready=false;s.failed=true;

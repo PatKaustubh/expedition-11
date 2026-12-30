@@ -4797,7 +4797,7 @@ async function handleGoogleLoginFromProtectModal() {
     }
     const xp = result.status === 'linked_existing' ? result.mergedXp : state.xp;
     showProtectProgressStatus(`✅ Progress saved! Synced to ${xp} XP.`, false);
-    updateHomeStats && updateHomeStats();
+    updateHomeStats();
     if (typeof refreshLoginPanelDisplay === 'function') refreshLoginPanelDisplay();
     localStorage.removeItem('protect_progress_dismissed_until'); // resolved — no need for future cooldowns
     setTimeout(() => document.getElementById('protectProgressModal').classList.remove('show'), 1600);
@@ -4914,7 +4914,7 @@ async function handleSaveProgressSubmit() {
     } else if (result.status === 'linked_existing') {
       showLoginPopupStatus(`✅ Logged in — synced to ${result.mergedXp} XP from your saved account.`, false);
     }
-    updateHomeStats && updateHomeStats();
+    updateHomeStats();
     refreshLoginPanelDisplay();
     setTimeout(closeLoginPopup, 1600);
   } catch (e) {
@@ -4936,7 +4936,7 @@ async function handleExistingLoginSubmit() {
   try {
     await loginToExistingAccount(email, password);
     showLoginPopupStatus(`✅ Welcome back! Synced to ${state.xp} XP.`, false);
-    updateHomeStats && updateHomeStats();
+    updateHomeStats();
     refreshLoginPanelDisplay();
     setTimeout(closeLoginPopup, 1600);
   } catch (e) {
@@ -4962,7 +4962,7 @@ async function handleGoogleLoginSubmit() {
     } else if (result.status === 'linked_existing') {
       showLoginPopupStatus(`✅ Logged in with Google — synced to ${result.mergedXp} XP from your saved account.`, false);
     }
-    updateHomeStats && updateHomeStats();
+    updateHomeStats();
     refreshLoginPanelDisplay();
     setTimeout(closeLoginPopup, 1600);
   } catch (e) {
@@ -8760,6 +8760,11 @@ function openBadgesPopup() {
 }
 function closeBadgesPopup() { document.getElementById('badgesPopup').classList.remove('show'); }
 
+// Restored XP was already earned. Do not count it as new activity today.
+function updateHomeStats() {
+  __lastKnownXpForActivity = state.xp;
+  updateStats();
+}
 function updateStats() {
   document.getElementById('xpVal').textContent = state.xp;
   document.getElementById('streakVal').textContent = state.streak;
