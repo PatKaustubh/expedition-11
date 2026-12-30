@@ -1117,7 +1117,21 @@ body.sidebar-collapsed #sidebarCollapseBtn .sb-icon { transform: rotate(180deg);
 
 /* ===== TOP-3 LIVE BAR CHART ===== */
 #lbTop3Chart { margin-bottom: 20px; display: flex; justify-content: center; }
-#lbTop3Chart canvas { max-width: 100%; }
+#lbTop3Chart { gap: 10px; color: var(--parchment); text-align: center; }
+#lbTop3Chart .lb-leader { flex: 0 1 155px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; font-weight: 700; }
+#lbTop3Chart .lb-plot { height: 195px; display: flex; flex-direction: column; justify-content: end; align-items: center; border-bottom: 1px solid var(--line); }
+#lbTop3Chart strong { font-size: 13px; line-height: 1.2; margin-bottom: 7px; color: inherit; }
+#lbTop3Chart .lb-fill { width: 65%; border-radius: 6px 6px 0 0; background: linear-gradient(#86e6da,#23a99c); }
+#lbTop3Chart .lb-leader:nth-child(2) .lb-fill { background: linear-gradient(#f2cb88,#c39141); }
+#lbTop3Chart .lb-leader:nth-child(3) .lb-fill { background: linear-gradient(#ff9fb6,#e65a82); }
+#lbTop3Chart .lb-place { color: var(--parchment-dim); margin: 6px 0 2px; font-size: 13px; }
+#lbTop3Chart .lb-name { line-height: 1.35; }
+#lbTabRow .lb-tab.active { background: #08665e; border-color: #08665e; color: white; }
+#leaderboardPopup #playerCountBadgePopup { color: var(--sea) !important; }
+@media (max-width:600px) {
+  #lbTabRow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #lbTop3Chart .lb-plot { height:150px; }
+}
 /* ===== END TOP-3 LIVE BAR CHART ===== */
 
 /* FOCUS TIMER — circular ring layout, matching the reference screenshot.
@@ -5784,116 +5798,22 @@ function renderLeaderboard() {
   if (countPopupEl) countPopupEl.textContent = countText;
 }
 
-let _lbChartPrev = {}; // username -> { x, barH, val } from the last frame, for smooth transitions
-let _lbChartRAF = null;
-
 function renderLbTop3Chart(sorted, useWeekly) {
   const holder = document.getElementById('lbTop3Chart');
   if (!holder) return;
-  const top3 = sorted.slice(0, 3);
-  if (top3.length === 0) { holder.innerHTML = ''; return; }
-
-  const W = 420, H = 240;
-  let canvas = document.getElementById('lbTop3Canvas');
-  if (!canvas) {
-    holder.innerHTML = `<canvas id="lbTop3Canvas" width="${W}" height="${H}" style="width:${W}px;height:${H}px;"></canvas>`;
-    canvas = document.getElementById('lbTop3Canvas');
-  }
-  const dpr = window.devicePixelRatio || 1;
-  if (canvas.width !== W * dpr) {
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
-  }
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-  const scoreOf = (p) => useWeekly ? (p.weeklyXp || 0) : p.xp;
-  const maxVal = Math.max(1, ...top3.map(scoreOf));
-  const scaleMax = maxVal * 1.15;
-
-  const padL = 16, padR = 16, padT = 16, padB = 40;
-  const plotW = W - padL - padR, plotH = H - padT - padB;
-  const barColors = ['#9df1e6', '#e8c382', '#ff8fb0'];
-  const barBase = ['#4fd1c5', '#c99c51', '#ff5d8f'];
-  const slotW = plotW / 3;
-  const barW = slotW * 0.6;
-
-  // Target layout for each player at their *current* rank slot.
-  const targets = top3.map((p, i) => ({
-    key: p.username || ('p' + i),
-    p, colorIdx: i,
-    x: padL + slotW * i + (slotW - barW) / 2,
-    barH: plotH * (scoreOf(p) / scaleMax),
-    val: scoreOf(p)
+  const leaders = sorted.slice(0,3);
+  const scores = leaders.map(p=>Number(useWeekly ? p.weeklyXp : p.xp)||0);
+  const max = Math.max(1,...scores);
+  holder.replaceChildren(...leaders.map((player,i)=>{
+    const column = document.createElement('div');
+    column.className = 'lb-leader';
+    column.innerHTML = '<div class="lb-plot"><strong></strong><div class="lb-fill"></div></div><div class="lb-place"></div><div class="lb-name" dir="auto"></div>';
+    column.querySelector('strong').textContent = scores[i].toLocaleString()+' XP';
+    column.querySelector('.lb-fill').style.height = Math.max(0,scores[i]/max)*78+'%';
+    column.querySelector('.lb-place').textContent = '#'+(i+1);
+    column.querySelector('.lb-name').textContent = player.username || 'JEE Learner';
+    return column;
   }));
-
-  // Seed any brand-new entrant at its own target (no "fly in from nowhere").
-  targets.forEach(t => { if (!_lbChartPrev[t.key]) _lbChartPrev[t.key] = { x: t.x, barH: t.barH, val: t.val }; });
-
-  const DURATION = 550;
-  const start = performance.now();
-  const from = {};
-  targets.forEach(t => { from[t.key] = { ...(_lbChartPrev[t.key] || t) }; });
-
-  if (_lbChartRAF) cancelAnimationFrame(_lbChartRAF);
-  function frame(now) {
-    const t = Math.min(1, (now - start) / DURATION);
-    const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic — snappy but not jarring on a rank swap
-    ctx.clearRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(padL, padT + plotH); ctx.lineTo(W - padR, padT + plotH); ctx.stroke();
-
-    targets.forEach(tg => {
-      const f = from[tg.key];
-      const x = f.x + (tg.x - f.x) * eased;
-      const barH = f.barH + (tg.barH - f.barH) * eased;
-      const val = Math.round(f.val + (tg.val - f.val) * eased);
-      const y = padT + plotH - barH;
-      const i = tg.colorIdx;
-
-      const grad = ctx.createLinearGradient(0, y, 0, padT + plotH);
-      grad.addColorStop(0, barColors[i]);
-      grad.addColorStop(1, barBase[i]);
-      ctx.fillStyle = grad;
-      const r = 4;
-      ctx.beginPath();
-      ctx.moveTo(x, y + r);
-      ctx.arcTo(x, y, x + r, y, r);
-      ctx.lineTo(x + barW - r, y);
-      ctx.arcTo(x + barW, y, x + barW, y + r, r);
-      ctx.lineTo(x + barW, padT + plotH);
-      ctx.lineTo(x, padT + plotH);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#eef2f8';
-      ctx.font = "bold 11px 'Space Mono', monospace";
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(val, x + barW / 2, y - 6);
-
-      ctx.fillStyle = 'rgba(238,242,248,0.9)';
-      ctx.font = "600 11px 'Public Sans', sans-serif";
-      ctx.textBaseline = 'top';
-      let name = tg.p.username || '';
-      if (name.length > 12) name = name.slice(0, 11) + '…';
-      ctx.fillText(name, x + barW / 2, padT + plotH + 8);
-
-      ctx.fillStyle = barColors[i];
-      ctx.font = "bold 10px 'Space Mono', monospace";
-      ctx.fillText('#' + (i + 1), x + barW / 2, padT + plotH + 22);
-    });
-
-    if (t < 1) {
-      _lbChartRAF = requestAnimationFrame(frame);
-    } else {
-      const snapshot = {};
-      targets.forEach(tg => { snapshot[tg.key] = { x: tg.x, barH: tg.barH, val: tg.val }; });
-      _lbChartPrev = snapshot;
-    }
-  }
-  _lbChartRAF = requestAnimationFrame(frame);
 }
 
 function toggleInactiveLeaderboard() {
