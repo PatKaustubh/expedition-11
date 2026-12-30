@@ -1486,13 +1486,13 @@
   document.addEventListener('DOMContentLoaded', () => { initHome(); groupNavigation(); openIncomingChallenge(); });
 })();
 
-/* Twelve days of Christmas. Calendar boundaries are in India, independent of device zone. */
+/* Christmas week. Calendar boundaries are in India, independent of device zone. */
 (function christmasExpedition(){
   const ist = 19800000;
   function season(now) {
     const date = new Date(now + ist);
     const year = date.getUTCFullYear() - Number(date.getUTCMonth() === 0);
-    const start = Date.UTC(year,11,25) - ist, end = Date.UTC(year+1,0,6) - ist;
+    const start = Date.UTC(year,11,25) - ist, end = Date.UTC(year+1,0,2) - ist;
     return now >= start && now < end ? {year,end} : null;
   }
 
@@ -1518,6 +1518,32 @@
       ['A small bead slides from rest on a smooth track into a vertical circular loop of radius R. What minimum release height above the bottom keeps it in contact throughout the inside of the loop?',
         ['2R','3R','7R/2','5R/2'],3,'At the top, the limiting normal force is zero. Gravity supplies mv²/R, so v² = gR. Energy conservation gives mgh = 2mgR + mv²/2, hence h = 5R/2.']]
   ];
+
+  // Keep the two original questions first in each round so existing stars still count.
+  [
+    [
+      ['How many real solutions does |x² − 5| = 4 have?', ['1','2','3','4'],3,'Split the absolute value into x² = 9 and x² = 1. Each has two real roots, giving ±3 and ±1.'],
+      ['If α and β are the roots of x² − 4x + 1 = 0, find α³ + β³.', ['52','60','64','48'],0,'The sum of the roots is 4 and the product is 1. Use (α + β)³ − 3αβ(α + β) = 64 − 12 = 52.'],
+      ['Choose two distinct numbers at random from 1 to 10 inclusive. What is the probability their product is even?', ['2/9','7/9','1/2','4/5'],1,'Only two odd numbers give an odd product. There are 10 odd pairs out of 45 possible pairs. The complementary probability is 35/45 = 7/9.'],
+      ['Find the coefficient of x⁴ in (1 + x)⁶(1 − x)².', ['15','−4','−10','6'],2,'Multiply by 1 − 2x + x². The required coefficient is C(6,4) − 2C(6,3) + C(6,2) = 15 − 40 + 15 = −10.']
+    ],[
+      ['A 1 kg cart moving at 6 m/s sticks to a stationary 2 kg cart. How much kinetic energy is lost?', ['6 J','12 J','18 J','0 J'],1,'Conservation of momentum gives a joint speed of 6/3 = 2 m/s. The kinetic energy falls from 18 J to 6 J, a loss of 12 J.'],
+      ['A small satellite moves from one circular orbit to another with four times the original radius around the same planet. What is the new period?', ['2T','4T','8T','16T'],2,'Kepler’s law gives T² proportional to r³. The period ratio is √(4³) = 8.'],
+      ['A 6 μF capacitor charged to 12 V is disconnected and placed in parallel with an uncharged 3 μF capacitor. Find the common voltage.', ['8 V','6 V','4 V','9 V'],0,'Initial charge is 72 μC. The parallel capacitance is 9 μF. With total charge conserved, the final potential is 72/9 = 8 V.'],
+      ['A string fixed at both ends has a fundamental frequency of 120 Hz. Its tension is quadrupled without changing its length or mass. Find the new third harmonic.', ['360 Hz','480 Hz','1,440 Hz','720 Hz'],3,'Wave speed scales as the square root of tension. The new fundamental is 240 Hz. Its third harmonic is 3 × 240 = 720 Hz.']
+    ],[
+      ['How many unpaired electrons are in a free Fe³⁺ ion in its ground state? Iron has atomic number 26.', ['2','3','4','5'],3,'Neutral Fe is [Ar] 3d⁶ 4s². Remove the two 4s electrons and one 3d electron. Hund’s rule places the five remaining d electrons in separate orbitals.'],
+      ['A first-order reaction is 75% complete in 20 minutes. How long does it take from the start to reach 93.75% completion?', ['25 min','30 min','40 min','60 min'],2,'A quarter remains after two half-lives, so each half-life is 10 minutes. At 93.75% completion, 1/16 remains. That takes four half-lives or 40 minutes.'],
+      ['At constant temperature, a mixture at equilibrium for N₂(g) + 3H₂(g) ⇌ 2NH₃(g) is compressed to half its volume. What is Qc immediately after compression?', ['Kc/4','Kc/2','2Kc','4Kc'],0,'Every concentration doubles before reaction occurs. The numerator scales by 2² and the denominator by 2⁴. Thus Qc becomes Kc/4 and the mixture shifts toward ammonia.'],
+      ['Which molecule has zero net dipole moment despite polar bonds?', ['NH₃','BF₃','H₂O','SO₂'],1,'BF₃ is trigonal planar. Its three equal bond dipoles at 120° cancel. The other molecules have pyramidal or bent geometries with nonzero resultant dipoles.']
+    ],[
+      ['A uniform solid sphere rolls without slipping down a slope through a vertical drop h, starting from rest. What fraction of its final kinetic energy is rotational?', ['1/5','2/7','2/5','5/7'],1,'For a solid sphere I = 2mR²/5 and ω = v/R. The rotational energy is mv²/5 and the translational energy is mv²/2. Their sum is 7mv²/10, so the fraction is 2/7.'],
+      ['For real x, determine the minimum of (x² + 4)/(x² + 2x + 2).', ['1/2','2 − √2','3 − √5','1'],2,'Set the ratio equal to y. The resulting quadratic is (1 − y)x² − 2yx + 4 − 2y = 0. A real root requires −y² + 6y − 4 ≥ 0. The lower endpoint 3 − √5 is attained at a double root.'],
+      ['Initially 1 mol of N₂O₄ is placed in an empty vessel. At equilibrium 50% dissociates into NO₂ and the total pressure is 3 bar. Find the dimensionless Kp for N₂O₄ ⇌ 2NO₂ with standard pressure 1 bar.', ['4','2','1','8'],0,'At equilibrium there are 0.5 mol N₂O₄ and 1 mol NO₂. Their partial pressures are 1 and 2 bar respectively. Divide each by 1 bar and evaluate Kp = 2²/1 = 4.'],
+      ['A box contains three red and two blue balls. Draw twice without replacement. Given that at least one ball is red, what is the probability that the first ball is blue?', ['1/5','2/5','1/2','1/3'],3,'The chance of at least one red is 1 − (2/5)(1/4) = 9/10. A blue first ball requires red second under this condition. The joint probability is (2/5)(3/4) = 3/10. Divide to get 1/3.']
+    ]
+  ].forEach((extra,i)=>rounds[i].push(...extra));
+
 
   const css = `
     :host{display:block;margin:0 0 18px;color:#fff;line-height:1.45;font:normal 15px/1.45 system-ui,sans-serif;text-align:left}
@@ -1545,6 +1571,12 @@
     .list .wrong{background:#652e39;border-color:#ff9f99}
     .stars{float:right;color:#ffda8e;letter-spacing:3px}
     .prompt{font-size:18px;font-weight:600;margin-top:16px}
+    .winter-buttons{display:flex;gap:8px;flex-wrap:wrap}
+    .rank-link{background:#123d43;color:white;border:1px solid #79aa9e}
+    @media(max-width:500px){.winter-buttons{gap:5px}.winter-buttons button{padding:10px 9px!important;font-size:13px!important}}
+    .ranks{padding:0 0 18px}.ranks div{display:flex;justify-content:space-between;padding:12px;border-bottom:1px solid #46706a}
+    .mine,.ranks strong{color:#ffdf99}.board{margin:12px 6px 0 0;background:#e1f6ee}
+    .sync{margin-top:10px}.stars{font-size:12px;letter-spacing:1px}
     .snow{animation:drift 12s linear infinite}
     @keyframes drift{to{transform:translateY(80px)}}
     @media(prefers-reduced-motion:reduce){.snow{animation:none}}
@@ -1576,34 +1608,129 @@
   document.addEventListener('DOMContentLoaded',()=>{
     const event = season(Date.now());
     if (!event) return;
-    const panels=[], memory=new Map();
-    let activeKey, earned=0;
-    function readKey(){
-      let uid;
-      try{uid=window.firebase?.auth?.()?.currentUser?.uid;}catch{}
-      return 'e11:christmas:'+event.year+':'+(uid||(typeof state!=='undefined' && state.explorerName)||'guest');
+    document.body.classList.add('christmas-season');
+    const panels=[],memory=new Map(),prefix='e11:christmas:'+event.year+':';
+    let session,earned=0;
+    const mask=stars=>(stars||[]).reduce((v,i)=>v|(1<<i),0);
+    const indices=bits=>Array.from({length:24},(_,i)=>i).filter(i=>bits&(1<<i));
+    const count=i=>indices((earned>>>(6*i))&63).length;
+    const total=()=>indices(earned).length;
+    const unlocked=()=>count(3)>0||count(0)+count(1)+count(2)===18;
+    function read(k){
+      try{return JSON.parse(localStorage.getItem(k))||memory.get(k)||{};}catch{return memory.get(k)||{};}
     }
-    function count(i){return Number(!!(earned & (1<<(2*i))))+Number(!!(earned & (2<<(2*i))));}
-    function total(){return rounds.reduce((n,_,i)=>n+count(i),0);}
+    function persist(s){
+      const data={bits:earned,cursor:s.cursor,dirty:s.dirty};
+      memory.set(s.key,data);
+      try{localStorage.setItem(s.key,JSON.stringify(data));}catch{}
+    }
+    function status(s,text){
+      if(session!==s)return;
+      s.message=text;
+      for(const p of panels)p.root.querySelector('.sync').textContent=text;
+    }
+    function redraw(){
+      for(const p of panels)if(p.dialog.open&&p.root.querySelector('.rounds'))p.menu();
+    }
+    function flush(s){
+      if(session!==s||!s.ref||s.busy||Date.now()>=event.end)return;
+      const bits=earned,version=s.version,cursor=s.cursor,dirty=s.dirty;
+      if(!dirty&&!bits)return;
+      s.busy=true;
+      status(s,'Saving Christmas progress…');
+      s.db.runTransaction(async tx=>{
+        const snap=await tx.get(s.ref);
+        if(session!==s||Date.now()>=event.end)return;
+        const old=snap.data()||{},stars=indices(bits|mask(old.stars));
+        const entry=old.entry||s.scores.doc().id;
+        tx.set(s.ref,{entry,stars,cursor:dirty?cursor:old.cursor??cursor,updated:firebase.firestore.FieldValue.serverTimestamp()});
+        if(!old.entry||old.stars.length!==stars.length)tx.set(s.scores.doc(entry),{score:stars.length});
+        return {entry,stars};
+      }).then(saved=>{
+        if(!saved||session!==s)return;
+        s.entry=saved.entry;
+        earned|=mask(saved.stars);
+        if(version===s.version)s.dirty=false;
+        persist(s);
+        status(s,'Saved to your account');
+      }).catch(()=>status(s,'Sync pending · reconnect or reopen to retry')).finally(()=>{
+        s.busy=false;
+        if(version!==s.version)flush(s);
+      });
+    }
+    function mark(cursor){
+      const s=session;
+      s.cursor=cursor;s.dirty=true;s.version++;
+      persist(s);flush(s);
+    }
+    function watch(s){
+      s.stop?.();
+      status(s,'Checking saved progress…');
+      s.stop=s.ref.onSnapshot({includeMetadataChanges:true},snap=>{
+        if(session!==s||snap.metadata.hasPendingWrites)return;
+        const remote=snap.data()||{},bits=mask(remote.stars);
+        s.entry=remote.entry;
+        earned|=bits;
+        if(!s.dirty&&remote.cursor!=null)s.cursor=remote.cursor;
+        persist(s);
+        if(snap.metadata.fromCache)status(s,'Offline · sync pending');
+        else if(s.dirty||earned!==bits){s.dirty=true;persist(s);flush(s);}
+        else status(s,remote.entry?'Saved to your account':'Ready to sync');
+        redraw();
+      },()=>{if(session===s){s.stop=null;status(s,'Sync unavailable · reopen to retry');}});
+    }
+    function connect(){
+      let user;
+      try{user=window.firebase?.auth?.()?.currentUser;}catch{}
+      const linked=!!user&&!user.isAnonymous;
+      const id=user?.uid||(typeof state!=='undefined'&&state.explorerName)||'guest';
+      const key=prefix+'v2:'+id;
+      if(key===session?.key&&session.linked===linked)return;
+      const prev=session;
+      prev?.stop?.();
+      panels.forEach(p=>p.dialog.close());
+      const local=read(key);
+      const s=session={key,linked,cursor:local.cursor??-1,dirty:!!local.dirty,version:0};
+      const legacy=Number(read(prefix+id))&255;
+      const carry=prev&&!prev.linked&&prev.key!==key&&(linked||user?.isAnonymous);
+      const guest=carry?earned:0;
+      earned=(local.bits||0)|guest|mask(indices(legacy).map(i=>Math.floor(i/2)*6+i%2));
+      if(carry&&prev.dirty){s.cursor=prev.cursor;s.dirty=true;}
+      // Transferred guest stars now belong to this profile only.
+      if(carry&&(guest||prev.dirty)){
+        memory.delete(prev.key);
+        try{localStorage.removeItem(prev.key);localStorage.removeItem(prev.key.replace(prefix+'v2:',prefix));}catch{}
+      }
+      if(earned||s.dirty)persist(s);
+      if(!linked){status(s,'Sign in with Google to sync stars and join the leaderboard.');return;}
+      try{
+        s.db=firebase.firestore();
+        const board=s.db.collection('christmasBoards').doc(String(event.year));
+        s.ref=board.collection('players').doc(id);
+        s.scores=board.collection('scores');
+        watch(s);
+      }catch{status(s,'Cloud sync unavailable');}
+    }
+    const alias=id=>['Holly','Comet','Snowflake','Pine','Rudolph','Gingerbread'][id.charCodeAt(0)%6]+' · '+id.slice(-5);
+    const retry=()=>{if(session?.ref){if(!session.stop)watch(session);else if(session.dirty)flush(session);}};
+    window.addEventListener('online',retry);
     function update(){
       const left=Math.ceil((event.end-Date.now())/1000);
       if(left<=0){
         clearInterval(clock);
+        session?.stop?.();session=null;
+        window.removeEventListener('online',retry);
+        document.body.classList.remove('christmas-season');
         panels.forEach(({host,dialog})=>{dialog.close();host.remove();});
         return false;
       }
-      const key=readKey();
-      if(key!==activeKey){
-        panels.forEach(p=>p.dialog.close());
-        activeKey=key;
-        earned=memory.get(key)||0;
-      }
-      try{earned|=Number(localStorage.getItem(key))&255;}catch{}
+      connect();
+
       const two=n=>String(Math.floor(n)%60).padStart(2,'0');
       const remaining=Math.floor(left/86400)+'d '+two(left/3600%24)+':'+two(left/60)+':'+two(left);
       panels.forEach(({root})=>{
         root.querySelectorAll('time').forEach(t=>t.textContent=remaining);
-        root.querySelector('.launch').textContent=earned===255?'Review all 8 stars':earned?'Continue · '+total()+'/8 ★':'Start challenge →';
+        root.querySelector('.launch').textContent=total()===24?'Review all 24 stars':earned?'Continue · '+total()+'/24 ★':'Start challenge →';
       });
       return true;
     }
@@ -1615,34 +1742,75 @@
       const root=host.attachShadow({mode:'open'});
       root.innerHTML=`<style>${css}</style><section class="winter" aria-label="Christmas event">
         ${scene('snow'+panels.length)}
-        <div class="copy"><div class="label">★ Twelve days of Christmas</div>
-        <h2>Christmas Expedition</h2><p>Earn six stars across PCM to unlock the Advanced bonus.</p>
-        <div class="actions"><button class="launch">Start challenge →</button><div><small>Ends Jan 5 · 11:59 PM IST</small><time role="timer"></time></div></div></div>
-        </section><dialog aria-label="Christmas Expedition"><div class="top"><div><div class="label">Event ends in</div><time role="timer"></time></div><button class="close">Close ×</button></div><div class="body"></div></dialog>`;
+        <div class="copy"><div class="label">★ Christmas week</div>
+        <h2>Christmas Expedition</h2><p>24 questions · 4 rounds · Earn the Christmas Champion title</p>
+        <div class="actions"><div class="winter-buttons"><button class="launch">Start challenge →</button><button class="rank-link">Leaderboard</button></div><div><small>Ends Jan 1 · 11:59 PM IST</small><time role="timer"></time></div></div></div>
+        </section><dialog aria-label="Christmas Expedition"><div class="top"><div><div class="label">Event ends in</div><time role="timer"></time></div><button class="close">Close ×</button></div><small class="sync" role="status"></small><div class="body"></div></dialog>`;
       anchor.after(host);
       const dialog=root.querySelector('dialog'),body=root.querySelector('.body');
-      panels.push({root,host,dialog});
+      panels.push({root,host,dialog,menu});
       const button=(label,fn,parent=body)=>{
         const b=document.createElement('button');
         b.type='button';b.innerHTML=label;b.onclick=fn;parent.append(b);return b;
       };
+      async function leaderboard(){
+        if(!update())return;
+        const s=session;
+        body.innerHTML='<h2>Christmas leaderboard</h2><p>Top 100 · Equal stars share a rank</p><div class="ranks" role="status"></div>';
+        const rows=body.querySelector('.ranks');
+        button('All rounds',menu).focus();
+        if(!s.scores){
+          rows.textContent='Sign in to see the Christmas rankings.';
+          button('Continue with Google',b=>{dialog.close();window.studySync.signin(b.currentTarget);});
+          return;
+        }
+        rows.textContent='Loading scores…';
+        try{
+          const result=await s.scores.where('score','>',0).orderBy('score','desc').limit(100).get({source:'server'});
+          if(session!==s||!rows.isConnected)return;
+          rows.textContent='';
+          const heading=document.createElement('p');
+          heading.textContent=(s.entry?alias(s.entry)+' (you)':'Your stars')+' · '+total()+'/24';
+          rows.append(heading);
+          let last,rank;
+          result.docs.forEach((doc,index)=>{
+            const score=doc.data().score;
+            if(last!==score){rank=index+1;last=score;}
+            const line=document.createElement('div'),value=document.createElement('strong');
+            value.textContent=score+' ★';
+            line.append('#'+rank+'   '+alias(doc.id)+(doc.id===s.entry?' (you)':''),value);
+            if(doc.id===s.entry)line.className='mine';
+            rows.append(line);
+          });
+          if(!result.size)rows.append('No stars yet. Earn the first one!');
+        }catch{rows.textContent='Rankings unavailable. Check your connection and try again.';button('Retry',leaderboard,rows);}
+      }
       function menu(){
         if(!update())return;
-        body.innerHTML='<h2>'+(earned===255?'★ Christmas champion':'Collect your stars')+'</h2><p>'+total()+' of 8 stars · '+((earned&63)===63?'Advanced bonus unlocked!':'Earn both stars in each subject to open the bonus.')+'</p><div class="list"></div><small>One star per correct answer. Retry freely. Stars stay on this browser until the event ends.</small>';
+        body.innerHTML='<h2>'+(total()===24?'★ Christmas champion':'Collect your stars')+'</h2><p>'+total()+' of 24 stars · '+(unlocked()?'Advanced bonus unlocked!':'Finish all three subjects to unlock the bonus.')+'</p><div class="resume"></div><div class="list rounds"></div><small>One star per correct answer. Retry freely. Signed-in scores use festive aliases.</small>';
+        const pos=session.cursor;
+        if(pos>=0&&(pos<18||unlocked())){
+          const i=Math.floor(pos/6),n=pos%6+1;
+          button('Resume '+rounds[i][0]+' · Q'+n,()=>question(i,n),body.querySelector('.resume'));
+        }
         rounds.forEach(([name],i)=>{
-          const locked=i===3&&(earned&63)!==63;
-          const stars='★'.repeat(count(i))+'☆'.repeat(2-count(i));
+          const locked=i===3&&!unlocked();
+          const stars='★'.repeat(count(i))+'☆'.repeat(6-count(i));
           const b=button('<span class="stars">'+(locked?'Locked':stars)+'</span>'+name,()=>question(i,1),body.querySelector('.list'));
           b.disabled=locked;
-          b.setAttribute('aria-label',name+(locked?' locked':' '+count(i)+' of 2 stars'));
+          b.setAttribute('aria-label',name+(locked?' locked':' '+count(i)+' of 6 stars'));
         });
+        button('Christmas leaderboard',leaderboard).className='board';
+        if(!session.linked)button('Sign in to sync',b=>{dialog.close();window.studySync.signin(b.currentTarget);}).className='close';
         dialog.scrollTop=0;
         if(dialog.open)body.querySelector('button').focus();
       }
+
       function question(i,n){
         if(!update()||!dialog.open)return;
+        mark(6*i+n-1);
         const [prompt,answers,right,why]=rounds[i][n];
-        body.innerHTML='<div class="label" style="margin-top:18px">'+rounds[i][0]+' · '+n+' of 2</div><div class="prompt">'+prompt+'</div><div class="list"></div><div role="status"></div><div class="actions"></div>';
+        body.innerHTML='<div class="label" style="margin-top:18px">'+rounds[i][0]+' · '+n+' of 6</div><div class="prompt">'+prompt+'</div><div class="list"></div><div role="status"></div><div class="actions"></div>';
         const list=body.querySelector('.list'),actions=body.querySelector('.actions');
         button('All rounds',menu,actions).className='close';
         answers.forEach((answer,j)=>button(String.fromCharCode(65+j)+' · '+answer,()=>{
@@ -1651,23 +1819,25 @@
           for(const option of list.children)option.disabled=true;
           list.children[j].className=ok?'correct':'wrong';
           list.children[right].className='correct';
-          const bit=1<<(2*i+n-1),newStar=ok&&!(earned&bit);
-          if(newStar){
-            earned|=bit;memory.set(activeKey,earned);
-            try{localStorage.setItem(activeKey,String(earned));}catch{}
+          const bit=1<<(6*i+n-1),newStar=ok&&!(earned&bit);
+          if(newStar)earned|=bit;
+          if(ok){
+            const nextOpen=Array.from({length:24},(_,j)=>(6*i+n+j)%24).find(k=>!(earned&(1<<k))&&(k<18||unlocked()));
+            mark(nextOpen??-1);
             update();
           }
           body.querySelector('[role=status]').innerHTML='<strong>'+(ok?(newStar?'★ Star earned':'Correct · star already earned'):'Correct answer · '+answers[right])+'</strong><p>'+why+'</p>';
           actions.replaceChildren();
           if(!ok)button('Try again',()=>question(i,n),actions).className='close';
-          const next=button(n===1?'Next question →':'See stars',n===1?()=>question(i,2):menu,actions);
+          const next=button(n<6?'Next question →':'See stars',n<6?()=>question(i,n+1):menu,actions);
           next.focus();
         },list));
         dialog.scrollTop=0;
         list.firstChild.focus();
       }
       root.querySelector('.close').onclick=()=>dialog.close();
-      root.querySelector('.launch').onclick=()=>{if(update()){menu();dialog.showModal();}};
+      root.querySelector('.rank-link').onclick=()=>{if(update()){retry();dialog.showModal();void leaderboard();}};
+      root.querySelector('.launch').onclick=()=>{if(update()){retry();menu();dialog.showModal();}};
     }
     const clock=setInterval(update,1000);
     update();

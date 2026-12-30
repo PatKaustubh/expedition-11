@@ -531,3 +531,27 @@ body:has(:is(#visualPracticeDialog,#advancedPracticeDialog,.paper-session)[open]
 .question-transcript small {display:block;margin:12px 0 4px;font:normal .8rem/1.45 system-ui;opacity:.86}
 .question-transcript button {font-size:.85rem;margin:4px 0}
 .advanced-answer button.text-choice,#optGrid .text-choice {width:100%;max-width:100%;height:auto;white-space:normal;line-height:1.6;text-align:left;justify-content:flex-start;overflow-x:auto}
+
+/* Festive colours stay on the two discovery screens, outside exams. */
+body.christmas-season #screen-home #jeeHub {
+  --hub-accent:#ffdc93;
+  --jee-primary:#ab303f;
+}
+body.christmas-season.theme-light #screen-home #jeeHub {--hub-accent:#09604e}
+body.christmas-season #jeeHub .hub-heading,
+body.christmas-season #screen-subjects > .study-strip {
+  border-top:4px solid transparent;
+  border-image:repeating-linear-gradient(120deg,#cc4652 0 15px,#fff5db 15px 24px,#10806b 24px 39px,#fff5db 39px 48px) 4;
+  padding-top:14px;
+}
+body.christmas-season #jeeHub .hub-feature {
+  background:linear-gradient(122deg,#702637,#983046 70%,#762739);
+  border:1px solid #c77870;
+}
+body.christmas-season #jeeHub .hub-feature :is(h3,p) { color:#fff7e2!important }
+body.christmas-season #jeeHub .hub-feature .hub-primary {
+  background:#ffe0a0!important;color:#50202b!important
+}
+body.christmas-season #jeeHub .hub-tool-grid button:hover {
+  border-color:#bc8651;box-shadow:0 4px 18px #bf865222
+}

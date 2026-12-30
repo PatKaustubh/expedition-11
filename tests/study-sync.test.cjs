@@ -60,3 +60,25 @@ test('an open dashboard cannot interrupt profile and PYQ restoration',()=>{
   assert.equal(JSON.parse(storage.get('pyq:v2:test:13')).index,12);
   assert.match(status.textContent,/Synced/);
 });
+
+test('Christmas rounds and India cutoff stay aligned with saved event stars',()=>{
+  const source=fs.readFileSync('expedition-hub.js','utf8');
+  const event=source.split('(function christmasExpedition(){')[1].split('  const css =')[0];
+  const {season,rounds}=vm.runInNewContext(event+';({season,rounds})');
+  const start=Date.parse('2026-12-24T18:30:00Z'),end=Date.parse('2027-01-01T18:30:00Z');
+  assert.equal(season(start-1),null);
+  assert.equal(season(start).end,end);
+  assert.equal(season(end-1).year,2026);
+  assert.equal(season(end),null);
+  assert.equal(rounds.length,4);
+  const prompts=new Set();
+  for(const [name,...questions] of rounds){
+    assert.equal(questions.length,6,name);
+    for(const [prompt,answers,correct,explanation] of questions){
+      assert.equal(new Set(answers).size,4);
+      assert.ok(answers[correct]&&explanation);
+      prompts.add(prompt);
+    }
+  }
+  assert.equal(prompts.size,24);
+});
