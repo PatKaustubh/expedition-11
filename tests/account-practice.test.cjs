@@ -64,3 +64,37 @@ test('revision needs prior progress, weak-first prioritises errors and levels st
   assert(day.tasks.every(t=>t.cleared && !t.action.includes('level 16')));
  }
 });
+const plannerCode=pageHtml.slice(pageHtml.indexOf('function plannerDay('),pageHtml.indexOf('let plannerStop='));
+const {createChecklist,rollChecklist,updateChecklist}=new Function('crypto',plannerCode+'return {createChecklist,rollChecklist,updateChecklist}')(require('node:crypto'));
+function checklist(length=7){
+ const days=buildDays(sample,'balanced',6,length).map(day=>({...day,reviewTask:'Review'}));
+ return createChecklist(days,100,100+length,6,'balanced');
+}
+test('missed tasks spread across remaining days once without losing completed work',()=>{
+ const p=checklist();
+ updateChecklist(p,p.id,0,true,100);
+ const first={...p.tasks[0]};
+ assert(rollChecklist(p,102));
+ assert.deepEqual(p.tasks[0],first);
+ assert.equal(p.tasks.length,28);
+ assert.equal(new Set(p.tasks.map(t=>t.id)).size,28);
+ assert.equal(new Set(p.tasks.slice(1,8).map(t=>t.day)).size,5);
+ assert(p.tasks.slice(1).every(t=>t.day>=102&&t.day<107&&t.minutes>0));
+ for(let day=102;day<107;day++)assert.equal(p.tasks.filter(t=>t.day===day).reduce((sum,t)=>sum+t.minutes,0),360);
+ const snapshot=JSON.stringify(p);
+ assert.equal(rollChecklist(p,102),false);
+ assert.equal(JSON.stringify(p),snapshot);
+});
+test('checklist retains both student edits, rejects stale plans and respects the deadline',()=>{
+ const p=checklist(3);
+ updateChecklist(p,p.id,0,true,100);
+ updateChecklist(p,p.id,1,true,100);
+ assert.equal(p.tasks.filter(t=>t.done!==null).length,2);
+ assert.throws(()=>updateChecklist(p,'stale',0,false,101),/replaced/);
+ updateChecklist(p,p.id,0,false,101);
+ assert(p.tasks[0].day>=101);
+ rollChecklist(p,104);
+ assert(p.tasks.every(t=>t.day<103));
+ assert.equal(p.tasks[1].done,100);
+ assert.equal(p.tasks.filter(t=>t.done===null).length,11);
+});

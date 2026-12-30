@@ -13544,9 +13544,222 @@ function copyOcrAiText() {
    ============================================================ */
 const SP_SUBJ_COLORS = { math: '#c99c51', physics: '#9b8ecb', chemistry: '#7fa06f' };
 
-function openStudyPlan() {
+// Calendar dates are stored as local day numbers, independent of daylight saving.
+function plannerDay(date=new Date()){
+  return Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/86400000;
+}
+function plannerDate(day){
+  return new Date(day*86400000).toLocaleDateString(undefined,{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});
+}
+function createChecklist(days,start,end,hours,style){
+  const tasks=[];
+  days.forEach(({tasks:blocks,review,reviewTask},i)=>{
+    for(const t of [...blocks,{subj:'Review',ch:'',action:reviewTask,minutes:review}]){
+      tasks.push({id:tasks.length,original:start+i,day:start+i,subj:t.subj,ch:t.ch,action:t.action,minutes:t.minutes,done:null});
+    }
+  });
+  return {id:crypto.randomUUID(),start,end,hours,style,tasks,checked:start};
+}
+function rollChecklist(plan,today){
+  if(today<=plan.checked||plan.checked>=plan.end)return false;
+  plan.checked=Math.min(today,plan.end);
+  const missed=plan.tasks.filter(t=>t.done===null && t.day<today);
+  if(!missed.length||today>=plan.end)return true;
+  // Use the original planning window first. Extend a finished preview up to the target.
+  const stop=Math.min(plan.end,Math.max(plan.start+60,today+Math.min(60,missed.length)));
+  const slots=Array.from({length:stop-today},(_,i)=>({day:today+i,items:[],added:0}));
+  for(const t of plan.tasks)if(t.day>=today && t.day<stop)slots[t.day-today].items.push(t);
+  for(const t of missed.sort((a,b)=>a.day-b.day||a.id-b.id)){
+    const available=slots.filter(s=>s.items.length<plan.hours*60 && s.items.reduce((sum,x)=>sum+(x.done===null?1:x.minutes),0)<plan.hours*60);
+    if(!available.length)break;
+    const slot=available.sort((a,b)=>a.added-b.added || a.items.length-b.items.length || a.day-b.day)[0];
+    t.day=slot.day;
+    slot.items.push(t);slot.added++;
+  }
+  for(const slot of slots.filter(s=>s.added)){
+    const open=slot.items.filter(t=>t.done===null);
+    let left=plan.hours*60-slot.items.filter(t=>t.done!==null).reduce((sum,t)=>sum+t.minutes,0);
+    let weight=open.reduce((sum,t)=>sum+t.minutes,0);
+    if(weight<=left)continue;
+    open.forEach((t,i)=>{
+      const minutes=Math.max(1,Math.min(left-(open.length-i-1),Math.round(left*t.minutes/weight)));
+      weight-=t.minutes;left-=minutes;t.minutes=minutes;
+    });
+  }
+  return true;
+}
+function updateChecklist(plan,id,task,done,today){
+  if(plan.id!==id)throw Error('replaced');
+  rollChecklist(plan,today);
+  const item=plan.tasks[task];
+  if(!item||item.id!==task)throw Error('missing');
+  item.done=done?(item.done??today):null;
+  if(!done&&item.day<today){
+    plan.checked=today-1;
+    rollChecklist(plan,today);
+  }
+  return plan;
+}
+let plannerStop=null, plannerUid='', plannerDraft=null, plannerSaved=null, plannerMode='', plannerBusy=false;
+function plannerUser(){
+  const user=window.firebase?.auth?.().currentUser;
+  return user && !user.isAnonymous ? user.uid : '';
+}
+function plannerRef(uid){
+  return firebase.firestore().collection('students').doc(uid).collection('plans').doc('current');
+}
+async function writeChecklist(uid,change){
+  if(!uid||uid!==plannerUser())throw Error('account');
+  const ref=plannerRef(uid);
+  return firebase.firestore().runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(uid!==plannerUser())throw Error('account');
+    const current=snap.exists?JSON.parse(snap.data().data):null;
+    const result=change(current);
+    if(result)tx.set(ref,{data:JSON.stringify(result),updated:firebase.firestore.FieldValue.serverTimestamp()});
+    return result||current;
+  });
+}
+function plannerMessage(text){
+  const node=document.getElementById('plannerMessage');
+  if(node)node.textContent=text;
+}
+async function refreshChecklist(){
+  const uid=plannerUser();
+  if(!uid || plannerBusy || !plannerSaved || plannerSaved.checked>=Math.min(plannerDay(),plannerSaved.end))return;
+  plannerBusy=true;
+  try{
+    await writeChecklist(uid,p=>p&&rollChecklist(p,plannerDay())?p:null);
+  }catch{plannerMessage('Reconnect to reschedule missed tasks.');}
+  finally{plannerBusy=false;}
+}
+function watchChecklist(){
+  const uid=plannerUser();
+  if(uid===plannerUid&&plannerStop)return;
+  plannerStop?.();plannerStop=null;
+  plannerSaved=null;
+  if(plannerUid&&uid!==plannerUid){
+    plannerDraft=null;
+    if(plannerMode)closeStudyPlan();
+  }
+  plannerUid=uid;
+  if(!uid)return;
+  plannerStop=plannerRef(uid).onSnapshot(snap=>{
+    if(uid!==plannerUser())return;
+    try{
+      const p=snap.exists?JSON.parse(snap.data().data):null;
+      if(p&&(!Array.isArray(p.tasks)||p.tasks.length>240||!Number.isInteger(p.end)))throw Error();
+      plannerSaved=p;
+      if(p && (plannerMode==='saved'||plannerMode==='opening'))showChecklist();
+      refreshChecklist();
+    }catch{plannerMessage('Could not read this saved plan.');}
+  },()=>{plannerStop=null;plannerMessage('Unable to load your plan. Reconnect and try again.');});
+}
+function startPlannerSync(){
+  if(!window.firebase?.auth||!window.firebase?.firestore)return;
+  firebase.auth().onAuthStateChanged(watchChecklist);
+  const resume=()=>{watchChecklist();refreshChecklist();};
+  window.addEventListener('online',resume);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume();});
+  setInterval(()=>{if(!document.hidden)refreshChecklist();},60000);
+}
+window.addEventListener('load',startPlannerSync);
+async function saveChecklist(button){
+  const draft=plannerDraft;
+  if(!draft)return;
+  button.disabled=true;
+  try{
+    if(!plannerUser()){
+      plannerMessage('Sign in with Google to save your plan.');
+      await window.studySync?.signin(button);
+      button.disabled=true;
+    }
+    const uid=plannerUser();
+    if(!uid||draft!==plannerDraft)return;
+    watchChecklist();
+    plannerMessage('Checking your saved plan…');
+    const snap=await plannerRef(uid).get({source:'server'});
+    if(uid!==plannerUser()||draft!==plannerDraft)return;
+    const prior=snap.exists?snap.data().data:null;
+    if(prior&&!confirm('Replace your saved plan and its checklist with this new plan?')){
+      plannerSaved=JSON.parse(prior);showChecklist();return;
+    }
+    if(draft.start!==plannerDay()){plannerMessage('The date changed. Regenerate the plan before saving.');return;}
+    const saved=await writeChecklist(uid,current=>{
+      if((current?JSON.stringify(current):null)!==prior)throw Error('replaced');
+      return draft;
+    });
+    if(uid!==plannerUser()||draft!==plannerDraft)return;
+    plannerSaved=saved;showChecklist();
+  }catch(e){plannerMessage(e.message==='replaced'?'Your plan changed on another device. Try saving again.':'Plan not saved. Check your connection and sign-in, then retry.');}
+  finally{button.disabled=false;}
+}
+async function toggleChecklist(input){
+  const uid=plannerUser(),id=plannerSaved?.id,checked=input.checked;
+  input.disabled=true;plannerMessage('Saving…');
+  try{
+    await writeChecklist(uid,p=>updateChecklist(p,id,Number(input.dataset.task),checked,plannerDay()));
+    if(uid===plannerUser())plannerMessage('Saved to your account');
+  }catch{
+    input.checked=!checked;
+    plannerMessage('Change not saved. Check your connection or reopen the latest plan.');
+  }finally{input.disabled=false;}
+}
+function showChecklist(){
+  if(!plannerSaved||plannerUid!==plannerUser())return;
+  const body=document.getElementById('studyPlanBody'),p=plannerSaved,today=plannerDay();
+  const scroll=body.querySelector('[data-checklist]')?.scrollTop;
+  plannerMode='saved';plannerDraft=null;
+  const groups=new Map(),movedFrom=new Map();
+  for(const t of p.tasks){
+    if(t.original!==t.day){
+      if(!groups.has(t.original))groups.set(t.original,[]);
+      movedFrom.set(t.original,(movedFrom.get(t.original)||0)+1);
+    }
+    if(!groups.has(t.day))groups.set(t.day,[]);
+    groups.get(t.day).push(t);
+  }
+  const done=tasks=>tasks.filter(t=>t.done!==null).length;
+  const pending=p.tasks.filter(t=>t.done===null&&t.day<today).length;
+  const moved=p.tasks.filter(t=>t.original!==t.day&&t.done===null).length;
+  const current=groups.get(today)||[];
+  const compressed=p.tasks.some(t=>t.done===null&&t.minutes<5);
+  body.innerHTML=`
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <strong>Today · ${done(current)}/${current.length} tasks</strong>
+      <button class="btn ghost" onclick="openStudyPlan(true)">New plan</button>
+    </div>
+    <progress style="width:100%;margin:10px 0" aria-label="Overall progress" value="${done(p.tasks)}" max="${p.tasks.length}"></progress>
+    <div>${done(p.tasks)} of ${p.tasks.length} complete · Target ${plannerDate(p.end)}</div>
+    <small>${moved?moved+' tasks moved forward. Session times adjusted. ':''}${pending?pending+' unfinished tasks outside the remaining schedule. ':''}${compressed?'Very short sessions remain. Consider a new plan with fewer subjects. ':''}${today>=p.end?'Target date reached.':today>=p.start+60?'Create a new plan for your next study period.':''}</small>
+    <div id="plannerMessage" role="status" style="margin:8px 0">Saved plan</div>
+    <div data-checklist style="max-height:48vh;overflow:auto">
+    ${[...groups].sort(([a],[b])=>a-b).map(([day,items])=>`
+      <div class="study-plan-day${day===today?' today':''}">
+        <div class="spd-head">${day===today?'Today · ':''}${plannerDate(day)} · ${items.length?done(items)+'/'+items.length:''}${movedFrom.has(day)?' \u00b7 '+movedFrom.get(day)+' rescheduled':''}</div>
+        ${items.map(t=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;cursor:pointer">
+          <input type="checkbox" style="width:19px;height:19px;flex:none" data-task="${Number(t.id)}" ${t.done!==null?'checked':''} onchange="toggleChecklist(this)">
+          <span><b>${escapeHtml(t.subj)} ${escapeHtml(t.ch)}</b> · ${escapeHtml(t.action)} (${Number(t.minutes)} min)
+          ${t.day!==t.original?'<br><small>Moved from '+plannerDate(t.original)+'</small>':''}
+          ${t.done!==null?'<br><small>Completed '+plannerDate(t.done)+'</small>':''}</span></label>`).join('')}
+      </div>`).join('')}
+    </div>
+    <button class="btn ghost" onclick="closeStudyPlan()">Close</button>`;
+  const list=body.querySelector('[data-checklist]');
+  if(scroll!=null)list.scrollTop=scroll;
+  else if(list.querySelector('.today'))list.scrollTop=list.querySelector('.today').getBoundingClientRect().top-list.getBoundingClientRect().top;
+}
+
+function openStudyPlan(newPlan=false) {
+  watchChecklist();
+  plannerDraft=null;
+  plannerMode=newPlan===true?'new':'opening';
+  document.getElementById('studyPlanModal').classList.add('show');
+  if(plannerSaved && plannerMode==='opening'){showChecklist();refreshChecklist();return;}
   const body = document.getElementById('studyPlanBody');
   body.innerHTML = `
+    <div id="plannerMessage" role="status"></div>
+    ${plannerSaved?'<button class="btn ghost" onclick="openStudyPlan()">Back to saved plan</button>':''}
     <div class="sp-form-section">
       <span class="sp-form-label">Exam / Target Date</span>
       <div class="sp-date-wrap">
@@ -13627,6 +13840,7 @@ function selectStudyStyle(el) {
 }
 
 function closeStudyPlan() {
+  plannerMode='';plannerDraft=null;
   document.getElementById('studyPlanModal').classList.remove('show');
 }
 
@@ -13747,6 +13961,8 @@ async function generateStudyPlan(btn) {
   window.studySync?.profile();
   renderExamCountdownChip();
 
+  plannerMode='draft';
+  plannerDraft=createChecklist(plan,plannerDay(today),plannerDay(target),hours,style);
   // Render plan immediately, then fetch AI note async
   const body = document.getElementById('studyPlanBody');
   const planHtml = plan.map(day => `
@@ -13765,8 +13981,10 @@ async function generateStudyPlan(btn) {
         <div style="font-family:'Fraunces',serif; font-size:1.05rem; color:var(--brass-light);">Your ${plan.length}-Day Study Plan</div>
         <div style="font-size:0.76rem; color:var(--parchment-dim);">${hours}h/day · ${style} · ${new Set(plan.flatMap(day=>day.tasks.map(t=>t.subjId+'|'+t.ch))).size} of ${eligible.length} chapters scheduled${daysLeft>60?' (first 60 days of '+daysLeft+')':''}</div>
       </div>
-      <button class="btn ghost" style="font-size:0.78rem;" onclick="openStudyPlan()">← Redo</button>
+      <button class="btn ghost" style="font-size:0.78rem;" onclick="openStudyPlan(true)">← Redo</button>
     </div>
+    <button class="btn primary" onclick="saveChecklist(this)">${plannerUser()?'Save plan to my account':'Sign in with Google and save plan'}</button>
+    <div id="plannerMessage" role="status" style="margin:8px 0">Track daily tasks and automatically move missed work to remaining study days.</div>
     <div id="spAiNote" class="sp-ai-note" style="display:none;"></div>
     <div class="popup-list" style="max-height:50vh; overflow-y:auto; margin-bottom:12px;">${planHtml}</div>
     <div style="display:flex; justify-content:flex-end;">
