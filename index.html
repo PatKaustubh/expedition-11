@@ -1126,6 +1126,17 @@ body.sidebar-collapsed #sidebarCollapseBtn .sb-icon { transform: rotate(180deg);
 #lbTop3Chart .lb-leader:nth-child(3) .lb-fill { background: linear-gradient(#ff9fb6,#e65a82); }
 #lbTop3Chart .lb-place { color: var(--parchment-dim); margin: 6px 0 2px; font-size: 13px; }
 #lbTop3Chart .lb-name { line-height: 1.35; }
+#leaderboardPopupList .lb-improvement {
+  display:grid; grid-template-columns:minmax(0,1fr) 80px auto; align-items:center;
+  gap:10px; padding:12px; border:1px solid var(--line); border-radius:8px;
+  color:var(--parchment); background:rgba(128,145,180,.08);
+}
+#leaderboardPopupList .lb-topic { color:var(--parchment); font-size:.9rem; font-weight:600; overflow-wrap:anywhere; }
+.lb-meter { height:6px; background:rgba(128,145,180,.25); border-radius:4px; overflow:hidden; }
+@media(max-width:600px) {
+  #leaderboardPopupList .lb-improvement { grid-template-columns:minmax(0,1fr) auto; }
+  .lb-topic { grid-column:1/-1; }
+}
 #lbTabRow .lb-tab.active { background: #08665e; border-color: #08665e; color: white; }
 #leaderboardPopup #playerCountBadgePopup { color: var(--sea) !important; }
 @media (max-width:600px) {
@@ -11581,10 +11592,10 @@ function renderLeaderboardImprovementView() {
           const hintPct = Math.round((t.withHints / t.total) * 100);
           const cleanPct = 100 - hintPct;
           const color = hintPct > 50 ? 'var(--coral)' : hintPct > 25 ? 'var(--brass-light)' : 'var(--sea)';
-          return `<div style="display:flex; align-items:center; gap:10px; padding:8px; border-radius:8px; background:rgba(255,255,255,0.03);">
-            <div style="flex:1; font-size:0.82rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${t.chapName || 'Topic'}</div>
-            <div style="flex:0 0 80px; height:5px; background:rgba(255,255,255,0.08); border-radius:3px; overflow:hidden;"><div style="width:${cleanPct}%; height:100%; background:${color};"></div></div>
-            <div style="font-family:'Space Mono',monospace; font-size:0.72rem; flex-shrink:0; color:${color};">${cleanPct}% clean</div>
+          return `<div class="lb-improvement">
+            <div class="lb-topic">${escapeHtml(t.chapName || t.topicId || 'Topic')}</div>
+            <div class="lb-meter"><div style="width:${cleanPct}%; height:100%; background:${color};"></div></div>
+            <div style="font-size:0.8rem;font-weight:600;">${cleanPct}% clean</div>
           </div>`;
         }).join('')}
       </div>
