@@ -82,3 +82,19 @@ test('Christmas rounds and India cutoff stay aligned with saved event stars',()=
   }
   assert.equal(prompts.size,24);
 });
+
+test('Christmas gifts unlock three distinct cards each midnight in India',()=>{
+  const source=fs.readFileSync('expedition-hub.js','utf8');
+  const end=Date.parse('2027-01-01T18:30:00Z');
+  let now=end-8*86400000;
+  const {gifts,daysOpen}=vm.runInNewContext(source.slice(source.indexOf('    const gifts=['),source.indexOf('    const missed=()=>'))+';({gifts,daysOpen})',{event:{end},Date:{now:()=>now}});
+  assert.equal(gifts.length,24);
+  assert.equal(new Set(gifts.map(([q])=>q)).size,24);
+  assert(gifts.every(([q,a])=>q&&a));
+  for(let day=1;day<=8;day++){
+    assert.equal(daysOpen(),day);
+    now+=86399999;
+    assert.equal(daysOpen(),day);
+    now++;
+  }
+});

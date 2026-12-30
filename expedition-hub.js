@@ -1577,6 +1577,25 @@
     .ranks{padding:0 0 18px}.ranks div{display:flex;justify-content:space-between;padding:12px;border-bottom:1px solid #46706a}
     .mine,.ranks strong{color:#ffdf99}.board{margin:12px 6px 0 0;background:#e1f6ee}
     .sync{margin-top:10px}.stars{font-size:12px;letter-spacing:1px}
+    .calendar,.extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+    .calendar button,.extras button{background:#184c49;color:white;border:1px solid #468578;padding:10px 6px}
+    .calendar .today,.extras button:first-child,.gift-link{background:#a32743;color:white;border:1px solid #ee8394}
+    .calendar button:disabled{opacity:.6;cursor:default}
+    .extras button:last-child{grid-column:1/-1}
+    .gift-label{margin-top:22px}
+    canvas{display:block;width:min(100%,44vh);height:auto;margin:12px auto}
+    :host(.welcome) .copy{padding:16px}
+    :host(.welcome) h2{font-size:26px}
+    :host(.welcome) svg{max-width:36%;height:auto}
+    :host(.welcome) .actions{align-items:flex-start;flex-direction:column;gap:10px}
+    :host(.welcome) .copy p{font-size:14px;margin:5px 0 10px}
+    :host(.welcome) .winter-buttons button{font-size:13px;padding:10px}
+    @media(max-width:600px){
+      .winter-buttons{max-width:100%}
+      .winter-buttons .rank-link{display:none}
+      .winter svg{height:auto;max-width:45%;width:45%}
+      .copy{padding:14px}
+    }
     .snow{animation:drift 12s linear infinite}
     @keyframes drift{to{transform:translateY(80px)}}
     @media(prefers-reduced-motion:reduce){.snow{animation:none}}
@@ -1616,11 +1635,42 @@
     const count=i=>indices((earned>>>(6*i))&63).length;
     const total=()=>indices(earned).length;
     const unlocked=()=>count(3)>0||count(0)+count(1)+count(2)===18;
+    // One card per subject per day. Earlier gifts stay open until the event ends.
+    const gifts=[
+      ['How many subsets of a set with 5 elements have even size?','16. Toggle one fixed element to pair each even subset with an odd subset. Half of the 32 subsets are even.'],
+      ['Two snowballs have equal momentum. If one has twice the mass, how do their kinetic energies compare?','The heavier one has half the kinetic energy because K = p²/(2m).'],
+      ['Why does ice float on liquid water?','Hydrogen bonding creates an open lattice in ice. It takes more space per molecule, making ice less dense.'],
+      ['What is the sum of the roots of x³ − 6x² + 11x − 6 = 0?','6. By Vieta’s formula the sum is the negative of the x² coefficient divided by the leading coefficient.'],
+      ['A pendulum clock goes up a mountain. Does it gain or lose time?','It loses time. As g decreases, the period 2π√(L/g) increases.'],
+      ['What is the oxidation state of chromium in Cr₂O₇²⁻?','+6. Balance the charge using 2x + 7(−2) = −2.'],
+      ['Find the number of diagonals in a regular octagon.','20. Each of 8 vertices connects to 5 non-neighbours. Divide by 2 because every diagonal was counted twice.'],
+      ['A satellite is in circular orbit. How much work does gravity do over half an orbit?','Zero. Gravity stays perpendicular to the instantaneous displacement, so the speed stays constant.'],
+      ['Which has the larger bond angle, NH₃ or H₂O?','NH₃, about 107° versus 104.5°. Water has two lone pairs that compress the bond angle more strongly.'],
+      ['Evaluate the infinite sum 1 + 2/3 + 4/9 + …','3. The common ratio is 2/3, so the sum is 1/(1 − 2/3).'],
+      ['What happens to the energy of an isolated charged capacitor if its capacitance doubles?','It halves. The charge is fixed and U = Q²/(2C).'],
+      ['What is the pH of 0.001 M HCl assuming complete dissociation and ideal behaviour?','3. The hydrogen ion concentration is 10⁻³ M and pH = −log₁₀[H⁺].'],
+      ['When does x + 9/x attain its minimum for x > 0?','At x = 3. AM–GM gives a lower bound of 6, attained when x = 9/x.'],
+      ['What fraction of a projectile’s flight time has elapsed at its highest point, for equal launch and landing heights without drag?','Half. Vertical acceleration is constant, so ascent and descent take equal time.'],
+      ['How many sigma and pi bonds are there in ethyne?','Three sigma and two pi. The carbon triple bond contains one sigma and two pi bonds, plus two C–H sigma bonds.'],
+      ['A fair coin is tossed four times. What is the probability of exactly two heads?','3/8. Choose two of four positions for heads, giving six outcomes out of sixteen.'],
+      ['A star is 3 light-years away. How long does its light take to reach us in vacuum?','3 years. A light-year is the distance light travels in vacuum in one year.'],
+      ['How many radial nodes are there in a 4p orbital?','Two. The radial node count is n − ℓ − 1 = 4 − 1 − 1.'],
+      ['If z = 1 + i, what is z⁸?','16. Squaring gives 2i, raising to the fourth gives −4, and squaring again gives 16.'],
+      ['A thin hoop rolls without slipping. What fraction of its kinetic energy is rotational?','Half. I = mR² and ω = v/R make the rotational and translational energies equal.'],
+      ['At the halfway point of a weak acid titration with strong base, how are pH and pKa related?','pH = pKa under the usual buffer approximation. Equal concentrations of acid and conjugate base make the logarithmic term zero.'],
+      ['What is the slope of the tangent to y = x³ − 3x at x = 2?','9. Differentiate to get 3x² − 3, then substitute x = 2.'],
+      ['A string’s vibrating length is halved at fixed tension and linear density. How does the fundamental frequency change?','It doubles. Wave speed is unchanged and f = v/(2L).'],
+      ['Why does a catalyst leave the equilibrium constant unchanged at fixed temperature?','It speeds up both directions without changing the standard Gibbs energy difference. K depends on that difference and temperature.']
+    ];
+    const daysOpen=()=>Math.min(8,9-Math.ceil((event.end-Date.now())/86400000));
+    const dayLabel=d=>d===7?'Jan 1':'Dec '+(25+d);
+    const missed=()=>indices(session.tried&~earned).filter(k=>k<18||unlocked());
+
     function read(k){
       try{return JSON.parse(localStorage.getItem(k))||memory.get(k)||{};}catch{return memory.get(k)||{};}
     }
     function persist(s){
-      const data={bits:earned,cursor:s.cursor,dirty:s.dirty};
+      const data={bits:earned,tried:s.tried,reviewed:s.reviewed,cursor:s.cursor,dirty:s.dirty};
       memory.set(s.key,data);
       try{localStorage.setItem(s.key,JSON.stringify(data));}catch{}
     }
@@ -1635,7 +1685,8 @@
     function flush(s){
       if(session!==s||!s.ref||s.busy||Date.now()>=event.end)return;
       const bits=earned,version=s.version,cursor=s.cursor,dirty=s.dirty;
-      if(!dirty&&!bits)return;
+      const attempted=s.tried,seen=s.reviewed;
+      if(!dirty&&!bits&&!attempted&&!seen)return;
       s.busy=true;
       status(s,'Saving Christmas progress…');
       s.db.runTransaction(async tx=>{
@@ -1643,13 +1694,14 @@
         if(session!==s||Date.now()>=event.end)return;
         const old=snap.data()||{},stars=indices(bits|mask(old.stars));
         const entry=old.entry||s.scores.doc().id;
-        tx.set(s.ref,{entry,stars,cursor:dirty?cursor:old.cursor??cursor,updated:firebase.firestore.FieldValue.serverTimestamp()});
+        const tried=(old.tried||0)|attempted,reviewed=(old.reviewed||0)|seen;
+        tx.set(s.ref,{entry,stars,tried,reviewed,cursor:dirty?cursor:old.cursor??cursor,updated:firebase.firestore.FieldValue.serverTimestamp()});
         if(!old.entry||old.stars.length!==stars.length)tx.set(s.scores.doc(entry),{score:stars.length});
-        return {entry,stars};
+        return {entry,stars,tried,reviewed};
       }).then(saved=>{
         if(!saved||session!==s)return;
         s.entry=saved.entry;
-        earned|=mask(saved.stars);
+        earned|=mask(saved.stars);s.tried|=saved.tried;s.reviewed|=saved.reviewed;
         if(version===s.version)s.dirty=false;
         persist(s);
         status(s,'Saved to your account');
@@ -1671,10 +1723,11 @@
         const remote=snap.data()||{},bits=mask(remote.stars);
         s.entry=remote.entry;
         earned|=bits;
+        s.tried|=remote.tried||0;s.reviewed|=remote.reviewed||0;
         if(!s.dirty&&remote.cursor!=null)s.cursor=remote.cursor;
         persist(s);
         if(snap.metadata.fromCache)status(s,'Offline · sync pending');
-        else if(s.dirty||earned!==bits){s.dirty=true;persist(s);flush(s);}
+        else if(s.dirty||earned!==bits||s.tried!==(remote.tried||0)||s.reviewed!==(remote.reviewed||0)){s.dirty=true;persist(s);flush(s);}
         else status(s,remote.entry?'Saved to your account':'Ready to sync');
         redraw();
       },()=>{if(session===s){s.stop=null;status(s,'Sync unavailable · reopen to retry');}});
@@ -1694,14 +1747,16 @@
       const legacy=Number(read(prefix+id))&255;
       const carry=prev&&!prev.linked&&prev.key!==key&&(linked||user?.isAnonymous);
       const guest=carry?earned:0;
+      s.tried=(local.tried||0)|(carry?prev.tried:0);
+      s.reviewed=(local.reviewed||0)|(carry?prev.reviewed:0);
       earned=(local.bits||0)|guest|mask(indices(legacy).map(i=>Math.floor(i/2)*6+i%2));
       if(carry&&prev.dirty){s.cursor=prev.cursor;s.dirty=true;}
       // Transferred guest stars now belong to this profile only.
-      if(carry&&(guest||prev.dirty)){
+      if(carry&&(guest||prev.dirty||prev.reviewed||prev.tried)){
         memory.delete(prev.key);
         try{localStorage.removeItem(prev.key);localStorage.removeItem(prev.key.replace(prefix+'v2:',prefix));}catch{}
       }
-      if(earned||s.dirty)persist(s);
+      if(earned||s.dirty||s.tried||s.reviewed)persist(s);
       if(!linked){status(s,'Sign in with Google to sync stars and join the leaderboard.');return;}
       try{
         s.db=firebase.firestore();
@@ -1734,17 +1789,18 @@
       });
       return true;
     }
-    for(const selector of ['#jeeHub .hub-heading','#screen-subjects > .study-strip']){
+    for(const selector of ['#jeeHub .hub-heading','#screen-subjects > .study-strip','#introModal .intro-content h1']){
       const anchor=document.querySelector(selector);
       if(!anchor) continue;
       const host=document.createElement('div');
       host.className='christmas-expedition';
+      if(selector.startsWith('#introModal'))host.classList.add('welcome');
       const root=host.attachShadow({mode:'open'});
       root.innerHTML=`<style>${css}</style><section class="winter" aria-label="Christmas event">
         ${scene('snow'+panels.length)}
         <div class="copy"><div class="label">★ Christmas week</div>
-        <h2>Christmas Expedition</h2><p>24 questions · 4 rounds · Earn the Christmas Champion title</p>
-        <div class="actions"><div class="winter-buttons"><button class="launch">Start challenge →</button><button class="rank-link">Leaderboard</button></div><div><small>Ends Jan 1 · 11:59 PM IST</small><time role="timer"></time></div></div></div>
+        <h2>Christmas Expedition</h2><p>24 JEE questions · Daily gifts · Share your stars</p>
+        <div class="actions"><div class="winter-buttons"><button class="launch">Start challenge →</button><button class="gift-link">Daily gifts</button><button class="rank-link">Leaderboard</button></div><div><small>Ends Jan 1 · 11:59 PM IST</small><time role="timer"></time></div></div></div>
         </section><dialog aria-label="Christmas Expedition"><div class="top"><div><div class="label">Event ends in</div><time role="timer"></time></div><button class="close">Close ×</button></div><small class="sync" role="status"></small><div class="body"></div></dialog>`;
       anchor.after(host);
       const dialog=root.querySelector('dialog'),body=root.querySelector('.body');
@@ -1785,9 +1841,102 @@
           if(!result.size)rows.append('No stars yet. Earn the first one!');
         }catch{rows.textContent='Rankings unavailable. Check your connection and try again.';button('Retry',leaderboard,rows);}
       }
+      function calendar(){
+        if(!update())return;
+        body.innerHTML='<h2>Daily gifts</h2><p>Three quick recall cards a day. Reveal the answer, then mark it reviewed. Your stars stay separate.</p><div class="calendar"></div><p>New gifts open at midnight IST.</p>';
+        const grid=body.querySelector('.calendar');
+        for(let d=0;d<8;d++){
+          const locked=d>=daysOpen(),done=indices((session.reviewed>>>(3*d))&7).length;
+          const btn=button(dayLabel(d)+'<small>'+(locked?'Locked':done===3?'✓ Reviewed':done+'/3 cards')+'</small>',()=>{
+            const first=[0,1,2].find(n=>!(session.reviewed&(1<<(3*d+n))));
+            card(3*d+(first??0));
+          },grid);
+          btn.disabled=locked;
+          if(d===daysOpen()-1)btn.className='today';
+        }
+        button('All rounds',menu);
+        dialog.scrollTop=0;
+      }
+      function card(k){
+        if(!update()||k>=daysOpen()*3)return;
+        const [prompt,answer]=gifts[k],d=Math.floor(k/3);
+        body.innerHTML='<div class="label gift-label">'+dayLabel(d)+' · '+rounds[k%3][0]+' · '+(k%3+1)+'/3</div><div class="prompt">'+prompt+'</div><p role="status"></p><div class="actions"></div>';
+        const actions=body.querySelector('.actions');
+        button('Daily gifts',calendar,actions).className='close';
+        const reveal=button('Reveal answer',()=>{
+          body.querySelector('[role=status]').textContent=answer;
+          reveal.remove();
+          button('Mark reviewed ✓',()=>{
+            if(!update()||!dialog.open)return;
+            session.reviewed|=1<<k;
+            mark(session.cursor);
+            const next=[1,2].map(n=>3*d+(k+n)%3).find(n=>!(session.reviewed&(1<<n)));
+            if(next!==undefined)return card(next);
+            body.innerHTML='<h2>Gift complete!</h2><p>'+dayLabel(d)+' · 3 of 3 cards reviewed. You have reviewed '+indices(session.reviewed).length+' cards in all.</p>';
+            button('Daily gifts',calendar).focus();
+            button('All rounds',menu).className='close';
+          },actions).focus();
+        },actions);
+        reveal.focus();
+      }
+      function results(){
+        if(!update())return;
+        body.innerHTML='<h2>Christmas scorecard</h2><p>Share your stars without sharing your account details.</p>';
+        const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+        canvas.width=canvas.height=1080;
+        canvas.setAttribute('aria-label',total()+' of 24 stars. '+rounds.map(([name],i)=>name+' '+count(i)+'/6').join(', '));
+        const bg=ctx.createLinearGradient(0,0,1080,1080);
+        bg.addColorStop(0,'#06252c');bg.addColorStop(1,'#126353');
+        ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1080);
+        ctx.strokeStyle='#e6ba73';ctx.lineWidth=3;ctx.strokeRect(38,38,1004,1004);
+        ctx.textAlign='center';
+        function line(text,y,size,color='#fff7e1'){
+          ctx.fillStyle=color;ctx.font='bold '+size+'px system-ui';ctx.fillText(text,540,y,900);
+        }
+        line('✦   EXPEDITION 11   /   JEE   ✦',128,34,'#ffdc90');
+        line(total()===24?'Christmas champion':'Christmas Expedition',245,74);
+        line(total()+' / 24 ★',405,128,'#ffda8e');
+        rounds.forEach(([name],i)=>{
+          const y=530+i*94;
+          ctx.fillStyle='#ffffff12';ctx.fillRect(100,y-56,880,78);
+          ctx.font='bold 39px system-ui';ctx.textAlign='left';ctx.fillStyle='#ffffff';ctx.fillText(name,130,y);
+          ctx.textAlign='right';ctx.fillStyle='#ffda8e';ctx.fillText('★'.repeat(count(i))+'☆'.repeat(6-count(i)),944,y);
+        });
+        ctx.textAlign='center';
+        line(indices(session.reviewed).length+' recall cards reviewed',942,38);
+        line('DEC 25, '+event.year+'   —   JAN 1, '+(event.year+1),1001,28,'#c1e2d3');
+        body.append(canvas);
+        const actions=document.createElement('div');actions.className='actions';body.append(actions);
+        button('All rounds',menu,actions).className='close';
+        button('Download PNG',()=>{
+          const link=document.createElement('a');
+          link.download='Expedition-Christmas-'+event.year+'.png';link.href=canvas.toDataURL();link.click();
+        },actions);
+        if(navigator.canShare)canvas.toBlob(blob=>{
+          if(!blob||!actions.isConnected)return;
+          const data={files:[new File([blob],'Christmas.png',{type:'image/png'})]};
+          if(navigator.canShare(data))button('Share',()=>navigator.share(data).catch(e=>{
+            if(e.name!=='AbortError')actions.append('Use Download PNG to share this card.');
+          }),actions);
+        });
+        dialog.scrollTop=0;
+      }
+      function review(){
+        if(!update())return;
+        const todo=missed();
+        body.innerHTML='<h2>Second chance</h2><p>'+(todo.length?'Retry a missed question. Solve it to earn its star and clear it from this list.':'No missed questions left. Incorrect answers from now on will appear here.')+'</p><div class="list"></div>';
+        todo.forEach(k=>button(rounds[Math.floor(k/6)][0]+' · Question '+(1+k%6),()=>question(Math.floor(k/6),1+k%6,true),body.querySelector('.list')));
+        button('All rounds',menu);
+        dialog.scrollTop=0;
+      }
+
       function menu(){
         if(!update())return;
-        body.innerHTML='<h2>'+(total()===24?'★ Christmas champion':'Collect your stars')+'</h2><p>'+total()+' of 24 stars · '+(unlocked()?'Advanced bonus unlocked!':'Finish all three subjects to unlock the bonus.')+'</p><div class="resume"></div><div class="list rounds"></div><small>One star per correct answer. Retry freely. Signed-in scores use festive aliases.</small>';
+        body.innerHTML='<h2>'+(total()===24?'★ Christmas champion':'Collect your stars')+'</h2><p>'+total()+' of 24 stars · '+(unlocked()?'Advanced bonus unlocked!':'Finish all three subjects to unlock the bonus.')+'</p><div class="extras"></div><div class="resume"></div><div class="list rounds"></div><small>One star per correct answer. Retry freely. Signed-in scores use festive aliases.</small>';
+        const extras=body.querySelector('.extras');
+        button('Daily gifts',calendar,extras);
+        button('Second chance ('+missed().length+')',review,extras);
+        button('Share scorecard',results,extras);
         const pos=session.cursor;
         if(pos>=0&&(pos<18||unlocked())){
           const i=Math.floor(pos/6),n=pos%6+1;
@@ -1806,7 +1955,7 @@
         if(dialog.open)body.querySelector('button').focus();
       }
 
-      function question(i,n){
+      function question(i,n,revision=false){
         if(!update()||!dialog.open)return;
         mark(6*i+n-1);
         const [prompt,answers,right,why]=rounds[i][n];
@@ -1821,6 +1970,7 @@
           list.children[right].className='correct';
           const bit=1<<(6*i+n-1),newStar=ok&&!(earned&bit);
           if(newStar)earned|=bit;
+          if(!ok){session.tried|=bit;mark(6*i+n-1);}
           if(ok){
             const nextOpen=Array.from({length:24},(_,j)=>(6*i+n+j)%24).find(k=>!(earned&(1<<k))&&(k<18||unlocked()));
             mark(nextOpen??-1);
@@ -1828,14 +1978,15 @@
           }
           body.querySelector('[role=status]').innerHTML='<strong>'+(ok?(newStar?'★ Star earned':'Correct · star already earned'):'Correct answer · '+answers[right])+'</strong><p>'+why+'</p>';
           actions.replaceChildren();
-          if(!ok)button('Try again',()=>question(i,n),actions).className='close';
-          const next=button(n<6?'Next question →':'See stars',n<6?()=>question(i,n+1):menu,actions);
+          if(!ok)button('Try again',()=>question(i,n,revision),actions).className='close';
+          const next=revision?button('Second chance',review,actions):button(n<6?'Next question →':'See stars',n<6?()=>question(i,n+1):menu,actions);
           next.focus();
         },list));
         dialog.scrollTop=0;
         list.firstChild.focus();
       }
       root.querySelector('.close').onclick=()=>dialog.close();
+      root.querySelector('.gift-link').onclick=()=>{if(update()){retry();dialog.showModal();calendar();}};
       root.querySelector('.rank-link').onclick=()=>{if(update()){retry();dialog.showModal();void leaderboard();}};
       root.querySelector('.launch').onclick=()=>{if(update()){retry();menu();dialog.showModal();}};
     }

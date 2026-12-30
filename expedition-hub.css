@@ -654,3 +654,12 @@ body.christmas-season #appTitleText {color:var(--pine-link)!important}
   body.christmas-season #introModal .intro-input {font-size:16px}
   body.christmas-season #introModal .intro-btn {font-size:16px;padding:14px 8px}
 }
+
+body.christmas-season #introModal:has(.christmas-expedition) {
+  overflow-y:auto;align-items:safe center;
+}
+body.christmas-season #introModal:has(.christmas-expedition) #introSubtitleText {display:none}
+body.christmas-season #introModal .intro-content:has(.christmas-expedition) {
+  box-sizing:border-box;width:min(100%,600px);padding:20px 16px 44px;
+}
+body.christmas-season #introModal:has(.christmas-expedition) h1 {font-size:clamp(32px,9vw,50px)!important}

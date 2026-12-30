@@ -68,7 +68,9 @@ service cloud.firestore {
         function valid() {
           let p = request.resource.data;
           return playing() && uid == request.auth.uid
-            && p.keys().hasOnly(['entry','stars','cursor','updated'])
+            && p.keys().hasOnly(['entry','stars','cursor','updated','tried','reviewed'])
+            && p.get('tried',0) is int && p.get('tried',0) >= 0 && p.get('tried',0) < 16777216
+            && p.get('reviewed',0) is int && p.get('reviewed',0) >= 0 && p.get('reviewed',0) < 16777216
             && p.entry.matches('[a-zA-Z0-9]{20}')
             && p.updated == request.time && p.cursor is int && p.cursor >= -1 && p.cursor < 24
             && p.stars is list && p.stars.size() <= 24
