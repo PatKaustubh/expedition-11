@@ -434,7 +434,7 @@
     if(!qs.length){panel.textContent='Questions unavailable. Try the original paper.';return;}
     const total=(qs[0].year>=2025?25:30)*(scope==='full'?3:1);
     panel.setAttribute('aria-live','polite');
-    panel.innerHTML='<p>'+qs.length+' of '+total+' questions · '+qs.filter(q=>q.answer).length+' graded · '+(entry.publisher==='ALLEN'?'ALLEN · ':entry.memory?'Memory-based paper · ':'')+(entry.nta?'NTA answer key · AI explanations on request':'Publisher answers and solutions')+'</p><button type="button" class="hub-primary">Attempt questions</button>';
+    panel.innerHTML='<p>'+qs.length+' of '+total+' questions · '+qs.filter(q=>q.answer).length+' graded · '+(entry.publisher==='ALLEN'?'ALLEN · ':entry.memory?'Memory-based paper · ':'')+(entry.nta?(qs[0].solutionReference?'NTA key · Paper Path solutions':'NTA answer key · AI explanations on request'):'Publisher answers and solutions')+'</p><button type="button" class="hub-primary">Attempt questions</button>';
     panel.querySelector('button').onclick=()=>{el('jeeLibraryDialog').close();runVisualPractice(qs,row.title);};
   }
   async function scanPicker(year,subject,current) {
@@ -551,6 +551,13 @@
         }
       };
       container.append(details);return;
+    }
+    if(q.solutionReference==='https://paperpath.co.in/solutions/jee-main-2022-july-30-shift-2-solutions'){
+      const link=document.createElement('a');
+      link.textContent='Read worked solution · Paper Path Q'+q.solutionNumber+' ↗';
+      link.href=q.solutionReference+'#:~:text=Q'+q.solutionNumber+'%20%C2%B7';
+      link.target='_blank';link.rel='noopener noreferrer';link.style.cssText='display:block;margin:12px 0;color:inherit;text-decoration:underline';
+      container.append(link);
     }
     if(!q.worked){
       if(!q.ntaId&&!q.images?.[0]?.startsWith('/pyq-images/shifts/'))return;
