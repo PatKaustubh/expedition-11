@@ -25,6 +25,10 @@ const path = require('node:path');
     return { response: 'Fallback explanation' };
   } } });
   assert.equal((await fallback.json()).answer, 'Fallback explanation');
+  const transcribe=(options)=>send({mode:'transcribe',jpeg:'/9j/AAAA',choices:true},{AI:{run:async()=>({response:JSON.stringify({stem:'Find x',options,diagram:false,unclear:false})})}});
+  assert.equal((await send({mode:'transcribe',jpeg:'invalid',choices:true})).status,400);
+  assert.equal((await transcribe(['1','2'])).status,422);
+  assert.deepEqual(await (await transcribe(['one','two','three','four'])).json(),{stem:'Find x',options:['one','two','three','four'],diagram:false});
   const archive = path.resolve(__dirname, '../pyq-archive');
   const manifest = JSON.parse(fs.readFileSync(path.join(archive,'availability.json')));
   for (const [subject, years] of Object.entries(manifest)) for (const year of years) {

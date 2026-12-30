@@ -11037,6 +11037,7 @@ function renderQuestion() {
     nextRow.innerHTML = `<button class="btn primary" onclick="nextQuestion()">Continue &rarr;</button>`;
   }
 
+  if(qData.questionPath)window.arenaText(qData,document.getElementById('qText'),grid);
   // Trigger MathJax re-render for fetched database questions containing LaTeX
   typesetMath(document.getElementById('qCard'));
 

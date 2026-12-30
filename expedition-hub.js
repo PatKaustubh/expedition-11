@@ -454,6 +454,98 @@
       get('[data-dismiss]').onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();draw();dlg.showModal();
     };
   }
+  const reading=new Map();
+  async function readScan(q,choices){
+    const pages=await Promise.all(q.images.map(async (path,i)=>{
+      const region=q.regions?.[i], image=new Image();
+      const url=new URL(region?region[0]:path,location.href);
+      if(url.origin!==location.origin||!/^\/(?:pyq-images|advanced-2025)\//.test(url.pathname))throw Error();
+      let local;
+      if(q.questionBytes){
+        const [offset,size]=q.questionBytes;
+        const r=await fetch(url,{headers:{Range:'bytes='+offset+'-'+(offset+size-1)}});
+        if(!r.ok)throw Error();
+        const bytes=await r.blob();
+        local=URL.createObjectURL(bytes.size===size?bytes:bytes.slice(offset,offset+size));
+      }
+      try{image.src=local||url.href;await image.decode();}
+      finally{if(local)URL.revokeObjectURL(local);}
+      return [image,...(region?region.slice(1):[0,0,image.naturalWidth,image.naturalHeight])];
+    }));
+    const canvas=document.createElement('canvas');
+    const width=Math.max(...pages.map(p=>p[3])),height=pages.reduce((n,p)=>n+p[4],0);
+    const scale=Math.min(1,1600/width,2400/height);
+    canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.scale(scale,scale);
+    let top=0;
+    for(const [image,x,y,w,h] of pages){ctx.drawImage(image,x,y,w,h,0,top,w,h);top+=h;}
+    const jpeg=canvas.toDataURL('image/jpeg',.92).split(',')[1];
+    const res=await fetch('/api/ai-explain',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({mode:'transcribe',choices,jpeg}),signal:AbortSignal.timeout(35000)});
+    if(!res.ok)throw Error();
+    return res.json();
+  }
+  function textQuestion(q,source,buttons,zoom){
+    const choices=['single','multiple'].includes(q.type);
+    const id='jeeText1:'+q.id+':'+choices;
+    const holderContainsSource=()=>source.isConnected;
+    const panel=document.createElement('section');
+    panel.className='question-transcript';
+    const content=document.createElement('div'), toggle=document.createElement('button');
+    toggle.type='button';toggle.className='hub-outline';
+    panel.append(content,toggle);source.before(panel);
+    function original(show){
+      source.style.display=show?'block':'none';
+      if(zoom)zoom.style.display=show?'':'none';
+      toggle.textContent=show?'Hide original':'Show original';
+      toggle.setAttribute('aria-expanded',String(show));
+    }
+    toggle.onclick=()=>original(source.style.display==='none');
+    original(false);
+    async function render(){
+      content.textContent='Reading question…';
+      try{
+        let data,cache;
+        const url='/__question_text__/'+encodeURIComponent(id);
+        try{cache=await caches.open('expedition-transcripts');data=await (await cache.match(url))?.json();}catch{}
+        if(!data){
+          if(!reading.has(id))reading.set(id,readScan(q,choices).finally(()=>reading.delete(id)));
+          data=await reading.get(id);
+          if(cache)cache.put(url,Response.json(data)).catch(()=>{});
+        }
+        if(!panel.isConnected||!holderContainsSource())return;
+        const {stem,options,diagram}=data;
+        content.textContent=stem;
+        const note=document.createElement('small');
+        note.textContent='Automatic transcription · Check symbols against the original';
+        content.append(note);
+        if(diagram)original(true);
+        if(buttons.length===4&&options.length===4){
+          buttons.forEach((button,i)=>{
+            button.textContent='ABCD'[i]+'. '+options[i];
+            button.classList.add('text-choice');
+            typesetMath(button);
+          });
+        }else if(options.length){
+          options.forEach((value,i)=>{const line=document.createElement('div');line.textContent='ABCD'[i]+'. '+value;content.append(line);});
+        }
+        typesetMath(content);
+      }catch{
+        original(true);
+        content.textContent='Text unavailable. ';
+        const retry=document.createElement('button');
+        retry.className='hub-outline';retry.textContent='Retry text';retry.onclick=render;
+        content.append(retry);
+      }
+    }
+    render();
+  }
+  window.arenaText=(q,holder,grid)=>{
+    const img=holder.querySelector('img');
+    if(img)textQuestion({...q,images:[q.questionPath]},img,grid.querySelectorAll('button.opt'));
+  };
+
   function showRegions(container,regions,label){
     container.replaceChildren();
     for(const [src,x,y,w,h] of regions){
@@ -1042,6 +1134,7 @@
         zoom.setAttribute('aria-pressed',String(large));
       };
       images.before(zoom);
+      textQuestion(q,images,dialog.querySelectorAll('[data-answer]'),zoom);
       if(q.questionBytes)showExcerpt(images,q,q.questionBytes,'question '+q.number);
       if(q.regions)showRegions(dialog.querySelector('.advanced-images'),q.regions,'Question '+q.number);
       if(!keyed){
@@ -1130,6 +1223,7 @@
           : ['A','B','C','D'].map(a => '<button type="button" class="hub-outline" data-answer="' + a + '" aria-pressed="false">' + a + '</button>').join('')) +
         '</div><div id="advancedFeedback" role="status"></div><button type="button" class="hub-primary" data-check>Check answer</button></div>';
       dialog.querySelector('[data-close-advanced]').onclick = () => dialog.close();
+      textQuestion(q,dialog.querySelector('.advanced-images'),dialog.querySelectorAll('[data-answer]'));
       dialog.querySelectorAll('[data-answer]').forEach(b => b.onclick = () => {
         if (submitted) return;
         const a = b.dataset.answer;

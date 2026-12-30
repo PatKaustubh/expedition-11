@@ -526,3 +526,8 @@ body:has(:is(#visualPracticeDialog,#advancedPracticeDialog,.paper-session)[open]
 .daily-board{list-style:none;padding:0}
 .daily-board li{padding:10px;border-bottom:1px solid var(--jee-line)}
 @media(max-width:720px){.plan-grid{grid-template-columns:1fr}#studyPlan{padding:14px}#studyPlan details button{grid-template-columns:1fr auto}#studyPlan progress{display:none}}
+
+.question-transcript {text-align:left;line-height:1.7;font-size:1.1rem;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:auto;margin:12px 0;color:inherit}
+.question-transcript small {display:block;margin:12px 0 4px;font:normal .8rem/1.45 system-ui;opacity:.86}
+.question-transcript button {font-size:.85rem;margin:4px 0}
+.advanced-answer button.text-choice,#optGrid .text-choice {width:100%;max-width:100%;height:auto;white-space:normal;line-height:1.6;text-align:left;justify-content:flex-start;overflow-x:auto}
