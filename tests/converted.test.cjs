@@ -134,7 +134,7 @@ test('Precomputed text uses original options in order and requires no inference 
  const bank=require('../jee-practice-bank.json');
  const js=fs.readFileSync('expedition-hub.js','utf8');
  assert(!js.includes('readScan('));
- for(const [i,original] of bank._arenaV1[0].entries()){
+ for(const [i,original] of bank._arenaV1.slice(0,2).flat().entries()){
   const row=bank._arenaV2Changes[i]||original;
   const text=bank._arenaText[row[1]];
   assert(text.stem&&text.options.length===4&&text.status!=='draft');
