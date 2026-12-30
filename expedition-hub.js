@@ -1485,3 +1485,191 @@
 
   document.addEventListener('DOMContentLoaded', () => { initHome(); groupNavigation(); openIncomingChallenge(); });
 })();
+
+/* Twelve days of Christmas. Calendar boundaries are in India, independent of device zone. */
+(function christmasExpedition(){
+  const ist = 19800000;
+  function season(now) {
+    const date = new Date(now + ist);
+    const year = date.getUTCFullYear() - Number(date.getUTCMonth() === 0);
+    const start = Date.UTC(year,11,25) - ist, end = Date.UTC(year+1,0,6) - ist;
+    return now >= start && now < end ? {year,end} : null;
+  }
+
+  const rounds = [
+    ['Mathematics',
+      ['Four red and three gold ornaments are all distinct. How many ways can they be arranged in a line with no two gold ornaments adjacent?',
+        ['144','720','1,440','2,880'],2,'Arrange the four red ornaments in 4! ways. The five gaps around them can hold at most one gold ornament each. Choose three gaps and permute the gold ornaments. The total is 24 × 10 × 6 = 1,440.'],
+      ['A star sits at (3, 4). Which line through the star is tangent to x² + y² = 25?',
+        ['3x + 4y = 25','4x + 3y = 25','3x − 4y = −7','4x − 3y = 0'],0,'The radius from the origin to (3, 4) is normal to the tangent. So 3(x − 3) + 4(y − 4) = 0, which gives 3x + 4y = 25.']],
+    ['Physics',
+      ['A sled starts from rest and slides 10 m down a 37° incline. The kinetic friction coefficient is 0.25. Take g = 10 m/s², sin 37° = 0.6 and cos 37° = 0.8. Find its final speed.',
+        ['4 m/s','2√30 m/s','10 m/s','4√5 m/s'],3,'Friction acts uphill. The net acceleration is g(sin θ − μ cos θ) = 10(0.6 − 0.2) = 4 m/s². Then v² = 2as = 80, giving v = 4√5 m/s.'],
+      ['Two identical lamps of fixed resistance are connected in series to an ideal battery. They are then wired in parallel to the same battery. How does total power change?',
+        ['Doubles','Quadruples','Halves','Stays the same'],1,'The equivalent resistance falls from 2R to R/2. Since the voltage stays fixed, total power V²/Rₑ increases by a factor of four.']],
+    ['Chemistry',
+      ['At 1 atm, which aqueous solution has the lowest freezing point? Assume ideal behaviour and full dissociation. Concentrations are in mol/kg.',
+        ['0.15 NaCl','0.11 CaCl₂','0.30 glucose','0.08 AlCl₃'],1,'Compare i × m in ΔTf = iKf m. The values are 0.30, 0.33, 0.30 and 0.32. Calcium chloride gives the largest depression and the lowest freezing point.'],
+      ['A sealed ornament holds an ideal gas at 300 K. Its pressure rises by 20% at constant volume with no loss of gas. What is the final temperature?',
+        ['320 K','340 K','360 K','375 K'],2,'From PV = nRT with V and n fixed, P/T is constant. The pressure ratio is 1.2, so T₂ = 1.2 × 300 = 360 K.']],
+    ['Advanced bonus',
+      ['A fair die is rolled until the first six. Given that every earlier roll was odd, what is the probability that the six appeared on the third roll?',
+        ['1/8','1/4','1/6','1/24'],0,'For a six on roll n with only odd rolls before it, the probability is (1/2)ⁿ⁻¹ × 1/6. Summing over n ≥ 1 gives 1/3. The third-roll case has probability 1/24, so the conditional probability is (1/24)/(1/3) = 1/8.'],
+      ['A small bead slides from rest on a smooth track into a vertical circular loop of radius R. What minimum release height above the bottom keeps it in contact throughout the inside of the loop?',
+        ['2R','3R','7R/2','5R/2'],3,'At the top, the limiting normal force is zero. Gravity supplies mv²/R, so v² = gR. Energy conservation gives mgh = 2mgR + mv²/2, hence h = 5R/2.']]
+  ];
+
+  const css = `
+    :host{display:block;margin:0 0 18px;color:#fff;line-height:1.45;font:normal 15px/1.45 system-ui,sans-serif;text-align:left}
+    *{box-sizing:border-box}
+    .winter{position:relative;isolation:isolate;overflow:hidden;border-radius:22px;background:linear-gradient(112deg,#092d36 20%,#105349 72%,#147267);color:white;box-shadow:inset 0 0 0 1px #ffffff21}
+    .copy{padding:23px 28px}
+    svg{position:absolute;bottom:0;right:0;height:100%;max-width:49%;z-index:-1}
+    .label{font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#ffdc91}
+    h2{margin:6px 0;font:700 clamp(25px,3.2vw,38px)/1.1 Georgia,serif;letter-spacing:-.6px}
+    p{margin:7px 0 16px;color:#deeee9}
+    button{cursor:pointer;border:0;border-radius:12px;padding:12px 17px;font:700 14px/1.35 system-ui;color:#152f33;background:#ffda8e}
+    button:hover{filter:brightness(1.08)}button:focus-visible{outline:3px solid #47baff;outline-offset:2px}
+    .actions{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+    time{font:700 15px/1.3 ui-monospace,monospace;font-variant-numeric:tabular-nums;color:white;display:block}
+    small{display:block;color:#c8e6de;font:500 12px/1.5 system-ui}
+    dialog{box-sizing:border-box;width:min(520px,94vw);max-height:90dvh;padding:24px;border:1px solid #3e726b;border-radius:22px;background:#0c3237;color:#fff;text-align:left;overscroll-behavior:contain}
+    dialog::backdrop{background:#03131cbd}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .close{background:#ffffff15;color:white;padding:8px 12px}
+    .list{display:grid;gap:10px;margin:16px 0}
+    .list button{background:#16474b;color:#fff;text-align:left;border:1px solid #52807e}
+    .list button:not(:disabled):hover{background:#20575a}
+    .list button:disabled{cursor:default;filter:none}
+    .list .correct{background:#17583e;border-color:#8ee9aa}
+    .list .wrong{background:#652e39;border-color:#ff9f99}
+    .stars{float:right;color:#ffda8e;letter-spacing:3px}
+    .prompt{font-size:18px;font-weight:600;margin-top:16px}
+    .snow{animation:drift 12s linear infinite}
+    @keyframes drift{to{transform:translateY(80px)}}
+    @media(prefers-reduced-motion:reduce){.snow{animation:none}}
+    @media(max-width:740px){.copy{padding:18px}.copy p{max-width:100%;font-size:13px}.copy .actions{flex-direction:column;align-items:flex-start;gap:10px}.actions button{padding:11px 12px}.winter svg{height:auto;width:53%;max-width:53%;bottom:0;right:-2%}.copy h2{font-size:clamp(23px,6vw,30px)}dialog{padding:18px}time{font-size:13px}}
+    @media(max-width:390px){.winter svg{max-width:46%;width:46%}}
+  `;
+  function scene(id) {
+    const fir=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><path fill="#073d39" d="M0 0l-23 46h10l-22 34h14l-24 35h90L21 80h14L13 46h10Z"/><path fill="#e0f8eb" d="M0 0l-16 32 16-6 16 6ZM-13 46l-14 22 27-10 27 10-14-22 10 1-23-9-23 9ZM-21 80l-15 22 36-13 36 13-15-22 14 1-35-12-35 12Z"/></g>`;
+    return `<svg aria-hidden="true" viewBox="0 0 430 210" preserveAspectRatio="xMaxYMax meet">
+      <defs><pattern id="${id}" width="90" height="80" patternUnits="userSpaceOnUse"><g fill="white"><circle cx="8" cy="16" r="1.7"/><circle cx="51" cy="44" r="1"/><circle cx="78" cy="10" r="1"/><circle cx="30" cy="71" r="1.4"/></g></pattern></defs>
+      <circle cx="290" cy="52" r="44" fill="#fff5c5" opacity=".09"/><circle cx="290" cy="52" r="32" fill="#fff1ca"/>
+      <path fill="#327c77" d="M10 186L130 85l46 38 67-65 88 80 64-74 50 48v104H10Z"/>
+      <path fill="#bde4dd" d="M193 107l50-49 55 50-39-22-9 12-16-13Z"/>
+      ${fir(360,58,1.1)}${fir(404,26,1.6)}${fir(102,105,.72)}
+      <path fill="#bfe2df" d="M0 210Q80 153 220 166T430 145V210Z"/>
+      <path fill="#ab3940" d="M189 124h125v58H189Z"/><path fill="#762d37" d="M189 124l36-38 36 38v58h-72Z"/>
+      <path fill="#ffe290" d="M203 136h14v17h-14Zm26 0h15v46h-15Zm41 0h14v17h-14Zm23 0h14v17h-14Z"/>
+      <path fill="#ecfffc" d="M177 130l47-52h66l36 52h-66l-36-36-33 36Z"/>
+      ${fir(339,90,.97)}${fir(151,37,1.31)}
+      <path fill="#ffdb78" d="M151 18l4 10 11 1-9 7 3 11-9-6-10 6 3-11-9-7 11-1Z"/>
+      <path stroke="#ffc568" stroke-width="2" fill="none" d="M136 93q20 14 37 4m-56 37q40 18 70-2"/>
+      ${[[135,93],[170,98],[117,134],[151,142],[186,132],[149,72],[140,119],[160,159]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="5" fill="${i%2?'#ffda8e':'#f46056'}"/>`).join('')}
+      <path fill="#f2fffd" d="M0 210q97-42 205-24t225-13v37Z"/>
+      <path fill="#e34c47" d="M116 168h32v26h-32Zm36 6h24v20h-24Z"/><path fill="#ffda8e" d="M128 168h7v26h-7Zm33 6h6v20h-6Z"/>
+      <rect class="snow" width="430" y="-80" height="290" fill="url(#${id})" opacity=".65"/>
+    </svg>`;
+  }
+
+  document.addEventListener('DOMContentLoaded',()=>{
+    const event = season(Date.now());
+    if (!event) return;
+    const panels=[], memory=new Map();
+    let activeKey, earned=0;
+    function readKey(){
+      let uid;
+      try{uid=window.firebase?.auth?.()?.currentUser?.uid;}catch{}
+      return 'e11:christmas:'+event.year+':'+(uid||(typeof state!=='undefined' && state.explorerName)||'guest');
+    }
+    function count(i){return Number(!!(earned & (1<<(2*i))))+Number(!!(earned & (2<<(2*i))));}
+    function total(){return rounds.reduce((n,_,i)=>n+count(i),0);}
+    function update(){
+      const left=Math.ceil((event.end-Date.now())/1000);
+      if(left<=0){
+        clearInterval(clock);
+        panels.forEach(({host,dialog})=>{dialog.close();host.remove();});
+        return false;
+      }
+      const key=readKey();
+      if(key!==activeKey){
+        panels.forEach(p=>p.dialog.close());
+        activeKey=key;
+        earned=memory.get(key)||0;
+      }
+      try{earned|=Number(localStorage.getItem(key))&255;}catch{}
+      const two=n=>String(Math.floor(n)%60).padStart(2,'0');
+      const remaining=Math.floor(left/86400)+'d '+two(left/3600%24)+':'+two(left/60)+':'+two(left);
+      panels.forEach(({root})=>{
+        root.querySelectorAll('time').forEach(t=>t.textContent=remaining);
+        root.querySelector('.launch').textContent=earned===255?'Review all 8 stars':earned?'Continue · '+total()+'/8 ★':'Start challenge →';
+      });
+      return true;
+    }
+    for(const selector of ['#jeeHub .hub-heading','#screen-subjects > .study-strip']){
+      const anchor=document.querySelector(selector);
+      if(!anchor) continue;
+      const host=document.createElement('div');
+      host.className='christmas-expedition';
+      const root=host.attachShadow({mode:'open'});
+      root.innerHTML=`<style>${css}</style><section class="winter" aria-label="Christmas event">
+        ${scene('snow'+panels.length)}
+        <div class="copy"><div class="label">★ Twelve days of Christmas</div>
+        <h2>Christmas Expedition</h2><p>Earn six stars across PCM to unlock the Advanced bonus.</p>
+        <div class="actions"><button class="launch">Start challenge →</button><div><small>Ends Jan 5 · 11:59 PM IST</small><time role="timer"></time></div></div></div>
+        </section><dialog aria-label="Christmas Expedition"><div class="top"><div><div class="label">Event ends in</div><time role="timer"></time></div><button class="close">Close ×</button></div><div class="body"></div></dialog>`;
+      anchor.after(host);
+      const dialog=root.querySelector('dialog'),body=root.querySelector('.body');
+      panels.push({root,host,dialog});
+      const button=(label,fn,parent=body)=>{
+        const b=document.createElement('button');
+        b.type='button';b.innerHTML=label;b.onclick=fn;parent.append(b);return b;
+      };
+      function menu(){
+        if(!update())return;
+        body.innerHTML='<h2>'+(earned===255?'★ Christmas champion':'Collect your stars')+'</h2><p>'+total()+' of 8 stars · '+((earned&63)===63?'Advanced bonus unlocked!':'Earn both stars in each subject to open the bonus.')+'</p><div class="list"></div><small>One star per correct answer. Retry freely. Stars stay on this browser until the event ends.</small>';
+        rounds.forEach(([name],i)=>{
+          const locked=i===3&&(earned&63)!==63;
+          const stars='★'.repeat(count(i))+'☆'.repeat(2-count(i));
+          const b=button('<span class="stars">'+(locked?'Locked':stars)+'</span>'+name,()=>question(i,1),body.querySelector('.list'));
+          b.disabled=locked;
+          b.setAttribute('aria-label',name+(locked?' locked':' '+count(i)+' of 2 stars'));
+        });
+        dialog.scrollTop=0;
+        if(dialog.open)body.querySelector('button').focus();
+      }
+      function question(i,n){
+        if(!update()||!dialog.open)return;
+        const [prompt,answers,right,why]=rounds[i][n];
+        body.innerHTML='<div class="label" style="margin-top:18px">'+rounds[i][0]+' · '+n+' of 2</div><div class="prompt">'+prompt+'</div><div class="list"></div><div role="status"></div><div class="actions"></div>';
+        const list=body.querySelector('.list'),actions=body.querySelector('.actions');
+        button('All rounds',menu,actions).className='close';
+        answers.forEach((answer,j)=>button(String.fromCharCode(65+j)+' · '+answer,()=>{
+          if(!update()||!dialog.open)return;
+          const ok=j===right;
+          for(const option of list.children)option.disabled=true;
+          list.children[j].className=ok?'correct':'wrong';
+          list.children[right].className='correct';
+          const bit=1<<(2*i+n-1),newStar=ok&&!(earned&bit);
+          if(newStar){
+            earned|=bit;memory.set(activeKey,earned);
+            try{localStorage.setItem(activeKey,String(earned));}catch{}
+            update();
+          }
+          body.querySelector('[role=status]').innerHTML='<strong>'+(ok?(newStar?'★ Star earned':'Correct · star already earned'):'Correct answer · '+answers[right])+'</strong><p>'+why+'</p>';
+          actions.replaceChildren();
+          if(!ok)button('Try again',()=>question(i,n),actions).className='close';
+          const next=button(n===1?'Next question →':'See stars',n===1?()=>question(i,2):menu,actions);
+          next.focus();
+        },list));
+        dialog.scrollTop=0;
+        list.firstChild.focus();
+      }
+      root.querySelector('.close').onclick=()=>dialog.close();
+      root.querySelector('.launch').onclick=()=>{if(update()){menu();dialog.showModal();}};
+    }
+    const clock=setInterval(update,1000);
+    update();
+  });
+})();
