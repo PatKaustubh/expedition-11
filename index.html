@@ -1844,7 +1844,11 @@ body.theme-light .title-wrap h2 {
 .hint-tier-label { font-weight: 700; font-family: 'Space Mono', monospace; font-size: 0.68rem; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 5px; }
 .hint-content-box.tier-1 .hint-tier-label { color: var(--brass-light); }
 .hint-content-box.tier-2 .hint-tier-label { color: #c3b9e8; }
-.hint-content-box.tier-3 .hint-tier-label { color: var(--coral); }
+.hint-content-box.tier-3 .hint-tier-label { color: #ffab96; }
+body.theme-light .hint-content-box.tier-1 .hint-tier-label { color:#754800; }
+body.theme-light .hint-content-box.tier-2 .hint-tier-label { color:#534084; }
+body.theme-light .hint-content-box.tier-3 .hint-tier-label { color:#982c21; }
+.hint-content-box .hint-tier-label { text-align:left; font-size:.76rem; }
 
 /* ===== XP BREAKDOWN STRIP ===== */
 .xp-breakdown-strip {
@@ -3913,29 +3917,72 @@ async function loginToExistingAccount(email, password) {
   return signInResult.user;
 }
 
-// Google Sign-In — works for BOTH first-time signup and returning login in
-// a single flow, since Google's popup itself handles "does this account
-// exist yet" on Google's side. Mirrors the email/password linking pattern:
-//  1. Try linking the Google credential to the current anonymous user (uid
-//     stays the same, no merge needed) — this is the common first-time case.
-//  2. If that Google account is ALREADY linked to a different Firebase user
-//     (e.g. they signed up with Google on their phone, this is a new
-//     device's fresh anonymous session), Firebase's error object hands back
-//     a ready-to-use `credential` — no password re-entry needed, unlike the
-//     email flow — so we just sign in with that directly, then reconcile
-//     progress the same higher-XP-wins way.
+// Google Identity Services owns the chooser. Firebase receives only the credential
+// and never needs to poll a cross-origin popup for window.closed.
+let googleScript, pendingGoogle;
+function requestGoogleCredential(){
+  if(pendingGoogle)return Promise.resolve(null);
+  const dialog=document.createElement('dialog');
+  dialog.setAttribute('aria-label','Connect Google account');
+  dialog.style.cssText='background:#fff;color:#15273a;border:0;border-radius:20px;padding:22px;width:min(370px,95vw);text-align:center;box-shadow:0 12px 60px #0004';
+  dialog.innerHTML='<strong style="font:700 20px system-ui">Expedition 11</strong><p style="margin:10px 0 18px;font:15px/1.4 system-ui">Connect Google to save your progress across devices.</p><div style="display:flex;justify-content:center">Loading Google…</div><button type="button" style="color:#224669;background:white;border:0;padding:12px;margin-top:10px;cursor:pointer">Cancel</button>';
+  document.body.append(dialog);
+  dialog.showModal();
+  const slot=dialog.querySelector('div');
+  return new Promise(resolve=>{
+    const timeout=setTimeout(()=>{
+      if(dialog.open && !slot.querySelector('iframe'))slot.textContent='Google is taking too long. Check your connection or content blocker and try again.';
+    },12000);
+    const finish=value=>{
+      if(pendingGoogle!==finish)return;
+      clearTimeout(timeout);
+      pendingGoogle=null;
+      dialog.close();
+      dialog.remove();
+      resolve(value);
+    };
+    pendingGoogle=finish;
+    dialog.querySelector('button').onclick=()=>finish(null);
+    dialog.oncancel=()=>finish(null);
+    if(!googleScript)googleScript=new Promise((ok,fail)=>{
+      if(window.google?.accounts?.id)return ok();
+      const script=document.createElement('script');
+      script.src='https://accounts.google.com/gsi/client';
+      script.onload=ok;
+      script.onerror=fail;
+      document.head.append(script);
+    });
+    googleScript.then(()=>{
+      if(!dialog.open)return;
+      const id=google.accounts.id;
+      id.initialize({
+        client_id:'935443179328-a23u1r9f0f9c97626r307dhk856e6l2n.apps.googleusercontent.com',
+        auto_select:false,use_fedcm_for_button:false,
+        callback:response=>{
+          if(dialog.open && response.credential)finish(firebase.auth.GoogleAuthProvider.credential(response.credential));
+        }
+      });
+      slot.replaceChildren();
+      id.renderButton(slot,{theme:'outline',size:'large',text:'continue_with',width:Math.min(310,slot.clientWidth)});
+    }).catch(()=>{
+      googleScript=null;
+      slot.textContent='Google could not load. Check your connection and reopen sign-in.';
+    });
+  });
+}
+
 async function linkAccountWithGoogle() {
   await ensureAnonymousAuth();
-  const provider = new firebase.auth.GoogleAuthProvider();
-  provider.setCustomParameters({prompt:'select_account'});
   const currentUser = firebase.auth().currentUser;
+  if(currentUser?.providerData.some(p=>p.providerId==='google.com'))return {status:'linked',user:currentUser};
+  const credential=await requestGoogleCredential();
+  if(!credential || currentUser?.uid!==firebase.auth().currentUser?.uid)return {status:'cancelled'};
   if(!currentUser){
-    const signed=await firebase.auth().signInWithPopup(provider);
+    const signed=await firebase.auth().signInWithCredential(credential);
     return {status:'linked',user:signed.user};
   }
-  if(currentUser.providerData.some(p=>p.providerId==='google.com'))return {status:'linked',user:currentUser};
   try {
-    const result = await currentUser.linkWithPopup(provider);
+    const result = await currentUser.linkWithCredential(credential);
     await result.user.getIdToken(true);
     return { status: 'linked', user: result.user };
   } catch (e) {
@@ -3943,9 +3990,7 @@ async function linkAccountWithGoogle() {
       const localXpBeforeSwitch = state.xp || 0;
       const localNameBeforeSwitch = state.explorerName;
 
-      // e.credential is the Google credential Firebase already validated —
-      // sign in with it directly instead of asking the user to re-auth.
-      const signInResult = await firebase.auth().signInWithCredential(e.credential);
+      const signInResult = await firebase.auth().signInWithCredential(credential);
       const realUid = signInResult.user.uid;
 
       let remote = null;
@@ -6247,26 +6292,6 @@ function _normalizeQFields(q) {
 
   // explanation
   if (!out.exp && out.explanation) out.exp = out.explanation;
-
-  // Auto-derive hints from explanation if not already present
-  if (!out.hint_1 && out.exp) {
-    const sentences = String(out.exp)
-      .replace(/\s+/g, ' ')
-      .split(/(?<=[.!?])\s+/)
-      .map(s => s.trim())
-      .filter(Boolean);
-
-    out.hint_1 = sentences[0]
-      ? (sentences[0].length > 150 ? sentences[0].slice(0, 147) + '…' : sentences[0])
-      : 'Think about the core concept this question is testing.';
-
-    out.hint_2 = sentences[1]
-      ? (sentences[1].length > 150 ? sentences[1].slice(0, 147) + '…' : sentences[1])
-      : 'Identify the relevant formula or method for this topic.';
-
-    const partial = sentences.slice(0, 2).join(' ');
-    out.hint_3 = partial.length > 220 ? partial.slice(0, 217) + '…' : (partial || 'Work step-by-step from the given values.');
-  }
 
   return out;
 }
@@ -10820,36 +10845,127 @@ function getCurrentQuestionKey(q) {
   return q && (q.id || q.questionId || q.q) ? String(q.id || q.questionId || q.q) : String(state.qIdx);
 }
 
-function getHintForTier(q, tier) {
-  const stored = q['hint_'+tier] || (tier===1 && q.hint);
-  if (stored) return stored;
-  const stem=String(q.q || q.stem || q.question || '');
-  const explanation=String(q.exp || q.explanation || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+const chapterCues = Object.fromEntries(`12_lpp|Sketch the constraints as boundary lines.|Test a point to choose the feasible side of each line.|Compare the objective at feasible corners and check any edge parallel to its contours.
+ineq|Identify values that change a factor's sign.|Separate zeros from points outside the domain.|Test one point in each interval and check endpoint inclusion.
+12_chem_everyday|Identify the purpose of the substance.|Distinguish its chemical class from its everyday use.|Match the mechanism to the target and check the conditions of use.
+12_apps_integ|Sketch the boundaries of the region.|Find intersections before choosing the integration variable.|Split wherever the upper or outer curve changes.
+12_aldehydes|Locate the carbonyl carbon and its neighbours.|Check for an adjacent hydrogen and identify the reagent's role.|Trace the carbon skeleton before comparing functional groups.
+hydrocarbons|Mark the bonds that could react.|Check whether the conditions favour addition, substitution or elimination.|Track each carbon and compare the possible intermediates.
+sets|Draw the overlapping regions.|Distinguish membership from containment.|Fill the most restricted region first and avoid double counting.
+relations|Label the domain and possible outputs.|Translate the rule into permitted ordered pairs.|Check each input against the defining condition before counting.
+trig|Mark the angle range and quadrants.|Rewrite the expressions using a common angle.|Check signs, periodicity and excluded values before simplifying.
+pmi|Separate the first case from the general claim.|Assume the statement at an arbitrary valid index.|Express the next case using the assumed case and a remainder.
+complex|Separate real and imaginary components.|Decide whether a modulus or an angle has a geometric interpretation.|Plot the corresponding points and check the argument quadrant.
+pnc|Decide whether exchanging two objects changes the outcome.|Separate the restrictions into disjoint cases.|Count a small example to check for overcounting.
+binomial|Identify which power or coefficient matters.|Write the general term with an unknown selection index.|Match exponents and check that the index is an integer in range.
+seq|Look at consecutive differences and ratios.|Distinguish a term from a partial sum.|Write the first few terms with their indices and check the endpoints.
+lines|Identify the points and direction constraints.|Choose a line form that uses the known quantities.|Substitute the point conditions and check for a vertical line.
+conics|Sketch the axis and centre or vertex.|Compare the equation with a standard conic form.|Complete squares where necessary and check the axis orientation.
+3dgeo|Mark the points in a common coordinate frame.|Form displacement vectors from a shared point.|Use component differences and check the direction of each vector.
+calculus|Identify the point of interest and the domain.|Decide whether a limit or a local rate of change is needed.|Simplify before substitution and compare the two sides of the point.
+reasoning|Assign a symbol to each simple statement.|Mark the scope of each negation.|Try a truth table and look for a counterexample.
+stats|Check whether the data include frequencies.|Identify the centre or spread being measured.|Keep a separate column for weights and verify their total.
+probability|Define the sample space before counting.|Check whether information restricts the possible outcomes.|Count favourable and eligible outcomes using the same convention.
+units|List the base quantities involved.|Express each derived unit in base dimensions.|Compare exponents separately and check conversion factors.
+kin_1d|Choose a positive direction.|Distinguish displacement from distance travelled.|Split the motion wherever the velocity changes sign.
+kin_2d|Choose two perpendicular axes.|Resolve the initial velocity and acceleration along each axis.|Use the same elapsed time for both components.
+laws|Isolate one body at a time.|Draw only the forces acting on that body.|Resolve forces along the expected motion and check friction direction.
+work|Mark the initial and final states.|Identify which forces transfer energy.|Account for nonconservative work separately and avoid counting it twice.
+rot|Choose the rotation axis.|Mark each perpendicular lever arm.|Use a consistent torque sign and check whether the axis moves.
+grav|Locate the source mass and the observation point.|Distinguish field strength from gravitational potential.|Measure radial distances from the centre and check the limiting behaviour.
+bulk|Identify the deformation or fluid condition.|Separate forces from quantities measured per unit area.|Compare like quantities and check which geometric dimension changes.
+thermo_p|Mark the initial and final thermodynamic states.|Identify which variables stay fixed during the process.|Choose a work sign convention and apply it consistently.
+kinetic|Distinguish molecular quantities from bulk measurements.|Identify which molecular speed statistic is required.|Use absolute temperature and keep molecular and molar masses distinct.
+osc|Locate the equilibrium position.|Check how the restoring effect depends on displacement.|Compare the motion at equilibrium and at a turning point.
+waves|Identify what oscillates and what propagates.|Distinguish spatial repetition from time repetition.|Sketch a cycle and mark boundary conditions or phase differences.
+atom|Identify the relevant shell or energy level.|Check which quantum numbers or transitions are allowed.|Apply the allowed ranges before counting states.
+period|Locate the elements by period and group.|Compare effective nuclear attraction and shielding.|Check for changes of subshell or electron pairing that break a trend.
+bond|Count the valence electrons, including the charge.|Draw a Lewis structure and mark lone pairs.|Separate electron geometry from molecular shape.
+states|List the pressure, volume and temperature conditions.|Identify the quantities held fixed.|Convert to consistent units before comparing the states.
+thermo_c|Identify the system and the process.|Distinguish a state function from a path quantity.|Check reaction direction, stoichiometric factors and signs.
+eq|Write the balanced equilibrium reaction.|Distinguish initial quantities from equilibrium quantities.|Track changes with one variable and use the stoichiometric coefficients.
+redox|Mark the atoms whose oxidation states change.|Track electrons lost and gained separately.|Balance charge and atoms using the specified medium.
+hydrogen|Identify the chemical environment of hydrogen.|Check the oxidation states and bonding partners.|Balance atoms and charge before comparing products.
+s_block|Locate the element in its group.|Compare ion size and charge density.|Check whether hydration or lattice effects change the expected trend.
+p_block|Write the valence configuration.|Compare accessible oxidation states.|Check the bonding environment and any first-member exception.
+org_basic|Identify the functional groups and reactive centres.|Mark electron-rich and electron-poor sites.|Trace electron movement and check formal charges.
+12_relations|Identify the domain and codomain.|Test whether distinct inputs can share an output.|Check coverage of the codomain separately from uniqueness.
+12_inverse_trig|Write the principal range of each inverse function.|Check the domain before taking a trigonometric function of both sides.|Reject angles outside the principal interval.
+12_matrices|Label the dimensions of each matrix.|Check which products are defined and in what order.|Compare corresponding entries without interchanging factors.
+12_determinants|Look for related rows or columns.|Choose an operation that creates zeros.|Track sign changes and extracted factors during expansion.
+12_continuity|Locate points where the rule or domain changes.|Compare both one-sided limits with the function value.|Check one-sided slopes separately if differentiability is required.
+12_apps_deriv|Identify the interval and target quantity.|Mark critical points and places where the derivative is undefined.|Compare signs on neighbouring intervals and include endpoints.
+12_integrals|Look for a repeated inner expression.|Check whether its derivative appears as a factor.|Transform the differential and limits together, then check by differentiation.
+12_diff_eq|Identify the dependent variable and derivative order.|Check for separable or linear form.|Keep the integration constant until applying the given condition.
+12_vectors|Draw the vectors with directions marked.|Decide whether a projection or perpendicular component is relevant.|Resolve into components and check orientation.
+12_3d|Distinguish position vectors from direction vectors.|Mark the line directions and plane normals.|Check parallel cases before dividing by a scalar product.
+12_probability|Identify the conditioning event.|Distinguish independence from mutual exclusion.|Draw a probability tree and check branch totals.
+12_electrostatics|Mark the charges and field point.|Use symmetry to identify cancelling components.|Add vector components with the charge signs included.
+12_potential|Choose a reference for potential.|Distinguish potential at a point from energy of a charge.|Check whether the source stays connected when the configuration changes.
+12_current|Mark equipotential nodes.|Redraw the branches without changing their connections.|Assign current directions and check junction balances.
+12_magnetic_effect|Sketch the current or velocity relative to the field.|Identify the perpendicular component.|Check the direction rule and account for the charge sign.
+12_magnetism|Mark the magnetic axis and external field.|Distinguish axial and perpendicular positions.|Compare the orientations of the magnetic moment and the field.
+12_emi|Identify the loop and its area normal.|Determine which factor changes the magnetic flux.|Check the induced effect against the change in flux.
+12_ac|Distinguish peak and effective quantities.|Sketch the relative phases of current and voltage.|Combine perpendicular components before taking a magnitude.
+12_emw|Mark the propagation direction.|Compare the electric and magnetic field directions.|Check the orientation of the fields and the units of wavelength.
+12_optics|Sketch the rays and reference axis.|Adopt one sign convention for all distances.|Locate each intermediate image before proceeding to the next surface.
+12_wave_optics|Identify the interfering paths.|Translate path difference into phase difference.|Include any reflection phase change before checking the fringe order.
+12_dual|Distinguish photon properties from particle properties.|Identify the energy or momentum being transferred.|Check the threshold condition and convert energy units consistently.
+12_atoms|Mark the initial and final energy levels.|Identify whether the transition absorbs or emits energy.|Compare the energy difference with the photon energy.
+12_nuclei|Write the mass and charge numbers.|Track nucleon number and charge separately.|Use consistent atomic or nuclear masses when finding a mass difference.
+12_semiconductors|Identify the material and majority carriers.|Mark the polarity across each junction.|Check which current paths are possible for the applied bias.
+12_solid_state|Sketch one repeating unit.|Distinguish shared lattice sites from interior sites.|Weight each site by the fraction belonging to this cell.
+12_solutions|Identify the solute and solvent.|Check the denominator in the concentration definition.|Account for particle association or dissociation where relevant.
+12_electrochem|Write the two half reactions.|Distinguish reduction potentials from oxidation potentials.|Balance electrons and check the reaction quotient direction.
+12_chem_kinetics|Identify what changes between measurements.|Compare trials where one concentration changes.|Check the inferred rate law against the units of the rate constant.
+12_surface|Identify the two phases at the interface.|Distinguish surface effects from bulk effects.|Compare how available surface area and temperature affect the process.
+12_isolation|Identify the metal and the form of its ore.|Separate concentration, reduction and refining steps.|Check the feasibility of the proposed reagent at the given temperature.
+12_p_block2|Identify the group and valence shell.|Compare oxidation states and lone pairs.|Check how the bonding partners influence stability.
+12_d_block|Write the electronic configuration of the ion.|Account for the order of electron removal.|Count unpaired electrons in the stated environment.
+12_coordination|Identify the metal and ligand charges.|Distinguish coordination number from oxidation state.|Find the metal electron count before applying the splitting pattern.
+12_haloalkanes|Locate the carbon bonded to the halogen.|Compare steric hindrance and leaving group ability.|Check whether the reagent and solvent favour substitution or elimination.
+12_alcohols|Identify the environment of the oxygen atom.|Check whether the reaction affects the oxygen bond or the carbon framework.|Track proton transfers and compare the stability of intermediates.
+12_amines|Locate the nitrogen lone pair.|Check whether resonance affects its availability.|Consider solvent and steric effects before ranking reactivity.
+12_biomolecules|Identify the repeating units or functional groups.|Look at the linkages connecting the units.|Trace which bonds change during the stated process.
+12_polymers|Identify a repeating section of the chain.|Compare it with the proposed monomer structures.|Check whether joining the units eliminates a small molecule.`.split('\n').map(line=>{
+  const [chapter,...steps]=line.split('|');
+  return [chapter,steps];
+}));
+const generalCues=[
+  'Separate what is given from what you need to find.',
+  'Write the governing rule in symbols before substituting any values.',
+  'Try a limiting case or a simpler example to check your reasoning.'
+];
+// Only reviewed prompts may appear before grading. Never splice bank, AI or solution text into a hint.
+function getHintForTier(q,tier,chapter=state.curChap?.id) {
+  const stem=String(q.q || q.stem || q.question || '').replace(/<[^>]*>/g,' ');
+  let cues=chapterCues[chapter] || generalCues;
   if (/angular diameter/i.test(stem) && /\bsun\b/i.test(stem) && /2000/.test(stem)) {
-    return [
+    cues=[
       'Imagine the Sun as a short arc centred on the observer. How does its apparent width depend on its distance and the angle it spans?',
-      String.raw`For a small angle, use \(D \approx r\theta\). Here \(r\) is the distance to the Sun and \(\theta\) is its full angular diameter in radians.`,
-      String.raw`Convert arcseconds to degrees, then to radians: \(\theta = \frac{2000}{3600}\times\frac{\pi}{180}\). Multiply this angle by \(1.5\times10^{11}\) metres.`
-    ][tier-1];
+      'For a small angle, use D ≈ rθ. Here r is the distance to the Sun and θ is its full angular diameter in radians.',
+      'Convert arcseconds to degrees, then to radians. Use θ = (2000 ÷ 3600) × (π ÷ 180), then multiply by the distance in metres.'
+    ];
+  } else if(chapter==='grav' && /satellite|orbit/i.test(stem)){
+    cues=['Measure the orbital radius from the centre of the attracting body.','For a circular orbit, compare the gravitational force with the required centripetal force.','Write the relationship for both orbits, then cancel the common factors.'];
+  } else if(chapter==='sets' && /subset/i.test(stem)){
+    cues=['Think about the choices available for each element.','Separate required elements from those that can be freely included or excluded.','Check whether the empty set or the whole set must be excluded.'];
+  } else if(/probability/.test(chapter) && /at least one/i.test(stem)){
+    cues=['Describe the event in which none of the outcomes occurs.','Check whether trials are independent before multiplying probabilities.','Calculate the probability of the complementary event first.'];
+  } else if(chapter==='12_integrals' && /definite|\\int_/.test(stem)){
+    cues=['Mark the midpoint of the interval.','Consider reflecting the variable about the midpoint.','Compare the transformed integral with the original before expanding.'];
   }
-  // Do not copy a complete one-line worked answer into the first hint.
-  const steps=explanation.split(/(?<=[.?!])\s+(?=[A-Z])/).slice(0,-1);
-  const intro=steps[0] || '';
-  if (tier===1) return intro && !/[=\\$]|answer|option|correct/i.test(intro) ? intro :
-    'Identify the unknown and list the given quantities. Which principle connects them?';
-  const formula=explanation.match(/\\\(([^()]*?=[^()]*?)\\\)|\$([^$]*?=[^$]*?)\$/);
-  const relation=formula && (formula[1] || formula[2]);
-  if (relation && !/^\s*=|=\s*[\d.+-]|answer|option/i.test(relation) && relation.split('=').length===2)
-    return 'Use '+formula[0]+(tier===3?' Rearrange for the unknown before substituting the given values.':'');
-  return steps.slice(0,tier-1).join(' ') || (tier===2 ?
-    'Write the relationship symbolically and check that the units match.' :
-    'Isolate the unknown, substitute the values in consistent units and estimate the result before comparing options.');
+  const text=cues[tier-1] || generalCues[tier-1];
+  const norm=s=>String(s).replace(/<[^>]*>/g,' ').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const words=' '+norm(text)+' ';
+  return (q.opts||[]).some(opt=>{
+    const key=norm(opt);
+    return key && (key===norm(text) || (key.length>=4 && words.includes(' '+key+' ')));
+  }) ? generalCues[tier-1] : text;
 }
 
-function renderPracticeHint(el, raw) {
-  const text=String(raw).replace(/\*\*([^*]+)\*\*/g,'$1').trim();
+function renderPracticeHint(el,text) {
   el.textContent=text;
-  typesetMath(el);
 }
 
 function unlockHintTier(tierIdx) {
@@ -10888,23 +11004,6 @@ function viewHintTier(tier) {
   const tierClasses = ['tier-1', 'tier-2', 'tier-3'];
   const area = document.getElementById('hintContentArea');
   if (!area) return;
-
-  // Phase 3: If no stored hint and question has an exp field but no hints,
-  // try AI generation first (only if the question genuinely lacks a curated hint)
-  const hasStoredHint = tier === 1 ? !!(qData.hint_1 || qData.hint) : tier === 2 ? !!qData.hint_2 : !!qData.hint_3;
-  const hasExp = !!(qData.exp || qData.explanation);
-  if (!hasStoredHint && !hasExp) {
-    // Queue AI generation — show placeholder, then fill in
-    if (!document.getElementById(`hintBox${tier}`)) {
-      const box = document.createElement('div');
-      box.id = `hintBox${tier}`;
-      box.className = `hint-content-box ${tierClasses[tierIdx]}`;
-      box.innerHTML = `<div class="hint-tier-label">Hint ${tier}: ${tierLabels[tierIdx]}</div><div class="hint-body-text" style="font-style:italic; color:var(--parchment-dim);">🤖 Generating AI hint…</div>`;
-      area.appendChild(box);
-    }
-    tryAiHintFallback(tier, qData);
-    return;
-  }
 
   const text = getHintForTier(qData, tier);
   let box = document.getElementById(`hintBox${tier}`);
@@ -14107,56 +14206,6 @@ async function generateStudyPlan(btn) {
       if (noteEl && noteEl === planNote) { noteEl.textContent = '🤖 ' + data.answer; noteEl.style.display = 'block'; }
     }
   } catch (_) { /* silently skip if AI unavailable */ }
-}
-
-/* ============================================================
-   PHASE 3 — AI HINT GENERATION
-   Generates 3-tier hints on demand via the existing /api/ai-explain
-   endpoint using the question text + answer key as context.
-   ============================================================ */
-
-async function generateAiHints(qData) {
-  if (!qData || !qData.q) return null;
-  const prompt = `You are a JEE coaching expert. For this exam question, generate exactly 3 progressive hints in JSON.
-
-Question: ${qData.q}
-Options: ${(qData.opts || []).map((o,i) => String.fromCharCode(65+i)+'. '+o).join(' | ')}
-Correct answer: ${qData.opts ? qData.opts[qData.ans] || '' : ''}
-${qData.exp ? 'Solution notes: ' + qData.exp : ''}
-
-Never reveal the correct option or final result. Enclose mathematics in dollar signs and JSON-escape backslashes.
-Return ONLY valid JSON in this exact format:
-{"hint_1":"Conceptual nudge in 1-2 sentences, no formulas","hint_2":"Mention the relevant formula or method name","hint_3":"Show the first 2-3 solving steps"}`;
-
-  try {
-    const res = await fetch('/api/ai-explain', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'doubt', question: prompt })
-    });
-    const data = await res.json();
-    const text = (data.answer || '').trim();
-    // Extract JSON from response (handle markdown code blocks)
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const hints = JSON.parse(jsonMatch[0]);
-      if (hints.hint_1 && hints.hint_2 && hints.hint_3) return hints;
-    }
-  } catch (_) {}
-  return null;
-}
-
-// Called when a hint tier button is clicked and the question has no stored hints
-async function tryAiHintFallback(tier, qData) {
-  const contentArea = document.getElementById('hintContentArea');
-  if (!contentArea) return;
-  const target = document.querySelector('#hintBox'+tier+' .hint-body-text');
-  if (!target) return;
-  const hints = await generateAiHints(qData);
-  if (!target.isConnected || state.currentQuestions[state.qIdx] !== qData) return;
-  if (hints) Object.assign(qData, {hint_1:hints.hint_1,hint_2:hints.hint_2,hint_3:hints.hint_3});
-  target.removeAttribute('style');
-  renderPracticeHint(target, getHintForTier(qData,tier));
 }
 
 /* ============================================================

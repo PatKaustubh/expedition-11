@@ -99,16 +99,59 @@ test('Christmas gifts unlock three distinct cards each midnight in India',()=>{
   }
 });
 
-test('Practice hints keep the solar diameter result hidden and typeset the setup',()=>{
+test('Every subject level uses three safe cues independent of answers, stored hints and solutions',()=>{
   const html=fs.readFileSync('index.html','utf8');
-  const target={};
-  let rendered;
-  const {getHintForTier,renderPracticeHint}=vm.runInNewContext(html.slice(html.indexOf('function getHintForTier('),html.indexOf('function unlockHintTier('))+';({getHintForTier,renderPracticeHint})',{typesetMath:el=>rendered=el});
+  const {getHintForTier,chapterCues}=vm.runInNewContext(html.slice(html.indexOf('const chapterCues ='),html.indexOf('function unlockHintTier('))+';({getHintForTier,chapterCues})');
+  const bank=JSON.parse(fs.readFileSync('jee-practice-bank.json','utf8'))._subjectLevels;
+  const rows=process.env.HINT_ARCHIVE ? JSON.parse(fs.readFileSync(process.env.HINT_ARCHIVE,'utf8')) : null;
+  let count=0;
+  for(const [chapter,levels] of Object.entries(bank)){
+    assert.equal(chapterCues[chapter].length,3);
+    for(const level of levels)for(const ref of level){
+      let q=ref;
+      if(Array.isArray(ref)){
+        const row=rows?.[ref[1]];
+        if(rows)assert(row,ref[1]);
+        q=row?{q:row[2],opts:row[3]?JSON.parse(row[3]).map(x=>x.content):[row[5]]}:{q:''};
+      }
+      const hints=[1,2,3].map(tier=>{
+        const cue=getHintForTier(q,tier,chapter);
+        assert.equal(cue,getHintForTier({...q,ans:'SECRET',exp:'SECRET',hint:'SECRET',['hint_'+tier]:'SECRET'},tier,chapter));
+        assert(!/[\\$<>{}*]|SECRET|\b(?:answer|option|correct)\b/i.test(cue),cue);
+        assert(cue.length>15 && /[.?]$/.test(cue),cue);
+        return cue;
+      });
+      assert.equal(new Set(hints).size,3);
+      count++;
+    }
+  }
+  assert.equal(count,12450);
   const q={q:'The distance of the Sun from earth and its angular diameter is (2000) s',exp:'Diameter = 1.45 x 10^9 m'};
-  for(const tier of [1,2,3])assert(!getHintForTier(q,tier).includes('1.45'));
-  assert(getHintForTier(q,2).includes('approx'));
-  assert(getHintForTier(q,3).includes('3600'));
-  renderPracticeHint(target,getHintForTier({hint_1:'**Use** $x$'},1));
-  assert.equal(target.textContent,'Use $x$');
-  assert.equal(rendered,target);
+  for(const tier of [1,2,3])assert(!getHintForTier(q,tier,'grav').includes('1.45'));
+  assert(getHintForTier(q,3,'grav').includes('3600'));
+});
+
+test('Google credential linking, returning account and cancellation preserve the correct session',async()=>{
+  const html=fs.readFileSync('index.html','utf8');
+  const code=html.slice(html.indexOf('async function linkAccountWithGoogle()'),html.indexOf('function isAccountLinked()'));
+  const credential={},state={xp:50,explorerName:'Student'};
+  let calls=0,choice=credential;
+  const auth={currentUser:{uid:'guest',providerData:[],linkWithCredential:async c=>{
+    assert.equal(c,credential);
+    return {user:{uid:'guest',getIdToken:async()=>{}}};
+  }},signInWithCredential:async c=>{
+    assert.equal(c,credential);calls++;return {user:{uid:'existing'}};
+  }};
+  const signin=vm.runInNewContext(code+';linkAccountWithGoogle',{
+    ensureAnonymousAuth:async()=>{},firebase:{auth:()=>auth},requestGoogleCredential:async()=>choice,
+    dbReady:true,db:{ref:()=>({once:async()=>({val:()=>({username:'Returning',xp:130})})})},
+    safeKeyPart:x=>x,state,doSave(){},window:{}
+  });
+  assert.equal((await signin()).user.uid,'guest');
+  auth.currentUser.linkWithCredential=async()=>{throw {code:'auth/credential-already-in-use'}};
+  assert.equal((await signin()).user.uid,'existing');
+  assert.equal(state.xp,130);
+  choice=null;
+  assert.equal((await signin()).status,'cancelled');
+  assert.equal(calls,1);
 });
