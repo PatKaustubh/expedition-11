@@ -1592,9 +1592,18 @@
     :host(.welcome) .winter-buttons button{font-size:13px;padding:10px}
     @media(max-width:600px){
       .winter-buttons{max-width:100%}
-      .winter-buttons .rank-link{display:none}
+      :host(.welcome) .rank-link{display:none}
       .winter svg{height:auto;max-width:45%;width:45%}
       .copy{padding:14px}
+    }
+    :host(.student-home) .winter-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,540px)}
+    :host(.student-home) .winter-buttons button{padding:11px 6px;overflow-wrap:anywhere}
+    :host(.student-home) .shortcut{background:#123d43;border:1px solid #79aa9e;color:white}
+    :host(.student-home) .actions{flex-direction:column;align-items:flex-start;gap:12px}
+    :host(.student-home) .copy p{margin-bottom:12px}
+    @media(max-width:640px){
+      :host(.student-home) .winter-buttons{grid-template-columns:repeat(2,minmax(0,1fr))}
+      :host(.student-home) .winter-buttons button{padding:10px 4px!important;min-height:44px}
     }
     .snow{animation:drift 12s linear infinite}
     @keyframes drift{to{transform:translateY(80px)}}
@@ -1783,7 +1792,8 @@
 
       const two=n=>String(Math.floor(n)%60).padStart(2,'0');
       const remaining=Math.floor(left/86400)+'d '+two(left/3600%24)+':'+two(left/60)+':'+two(left);
-      panels.forEach(({root})=>{
+      panels.forEach(({root,refreshHome})=>{
+        if(session)refreshHome?.();
         root.querySelectorAll('time').forEach(t=>t.textContent=remaining);
         root.querySelector('.launch').textContent=total()===24?'Review all 24 stars':earned?'Continue · '+total()+'/24 ★':'Start challenge →';
       });
@@ -1802,9 +1812,13 @@
         <h2>Christmas Expedition</h2><p>24 JEE questions · Daily gifts · Share your stars</p>
         <div class="actions"><div class="winter-buttons"><button class="launch">Start challenge →</button><button class="gift-link">Daily gifts</button><button class="rank-link">Leaderboard</button></div><div><small>Ends Jan 1 · 11:59 PM IST</small><time role="timer"></time></div></div></div>
         </section><dialog aria-label="Christmas Expedition"><div class="top"><div><div class="label">Event ends in</div><time role="timer"></time></div><button class="close">Close ×</button></div><small class="sync" role="status"></small><div class="body"></div></dialog>`;
-      anchor.after(host);
+      if(selector.startsWith('#jeeHub')){
+        host.classList.add('student-home');
+        anchor.before(host);
+      }else anchor.after(host);
       const dialog=root.querySelector('dialog'),body=root.querySelector('.body');
-      panels.push({root,host,dialog,menu});
+      const eventPanel={root,host,dialog,menu};
+      panels.push(eventPanel);
       const button=(label,fn,parent=body)=>{
         const b=document.createElement('button');
         b.type='button';b.innerHTML=label;b.onclick=fn;parent.append(b);return b;
@@ -1986,6 +2000,28 @@
         list.firstChild.focus();
       }
       root.querySelector('.close').onclick=()=>dialog.close();
+      if(host.classList.contains('student-home')){
+        const shortcuts=root.querySelector('.winter-buttons');
+        const addShortcut=(label,open)=>{
+          const link=button(label,()=>{
+            if(!update())return;
+            retry();
+            dialog.showModal();
+            open();
+          },shortcuts);
+          link.className='shortcut';
+          return link;
+        };
+        const second=addShortcut('Second chance',review);
+        addShortcut('Share scorecard',results);
+        const bonus=addShortcut('Advanced bonus',()=>unlocked()?question(3,1):menu());
+        eventPanel.refreshHome=()=>{
+          const pending=missed().length;
+          second.textContent='Second chance'+(pending?' ('+pending+')':'');
+          bonus.textContent=unlocked()?'Advanced bonus':'Advanced bonus (locked)';
+          root.querySelector('.copy p').textContent=total()+' of 24 stars | '+indices(session.reviewed).length+' of 24 cards reviewed';
+        };
+      }
       root.querySelector('.gift-link').onclick=()=>{if(update()){retry();dialog.showModal();calendar();}};
       root.querySelector('.rank-link').onclick=()=>{if(update()){retry();dialog.showModal();void leaderboard();}};
       root.querySelector('.launch').onclick=()=>{if(update()){retry();menu();dialog.showModal();}};
