@@ -578,88 +578,113 @@ body.christmas-season #sidebarNav .sb-item.active {
   color:#163d33!important;background:#ffe0a3!important;box-shadow:none!important
 }
 body.christmas-season #sidebarNav .sb-item.active .sb-icon {color:inherit!important}
-body.christmas-season #themeToggleBtn {
+body:is(.christmas-season,.newyear-season) #themeToggleBtn {
   background:var(--pine-card)!important;color:var(--pine-text)!important;border-color:var(--pine-line)!important
 }
-body.christmas-season #screen-home #jeeHub {
+body:is(.christmas-season,.newyear-season) #screen-home #jeeHub {
   --hub-card:var(--pine-card);--hub-border:var(--pine-line);--hub-soft:var(--pine-tint);
   --hub-text:var(--pine-text);--hub-sub:var(--pine-muted);--hub-accent:var(--pine-link);
   color:var(--pine-text);
 }
-body.christmas-season #jeeHub .hub-kicker {color:var(--pine-berry)}
-body.christmas-season #jeeHub .hub-feature .hub-segment button[aria-pressed="true"] {
+body:is(.christmas-season,.newyear-season) #jeeHub .hub-kicker {color:var(--pine-berry)}
+body:is(.christmas-season,.newyear-season) #jeeHub .hub-feature .hub-segment button[aria-pressed="true"] {
   color:#882238;background:#fff8e9
 }
-body.christmas-season #jeeHub .hub-heading .hub-segment button[aria-pressed="true"] {
+body:is(.christmas-season,.newyear-season) #jeeHub .hub-heading .hub-segment button[aria-pressed="true"] {
   color:white;background:#a02840
 }
-body.christmas-season .study-strip {
+body:is(.christmas-season,.newyear-season) .study-strip {
   background:var(--pine-tint);color:var(--pine-text);border-color:var(--pine-line)
 }
-body.christmas-season .study-google {border-color:#b3cabe;color:#143c33}
-body.christmas-season #jeeHub .hub-subject {--sub-color:#982941;--sub-bg:#fce4e5}
-body.christmas-season #jeeHub .hub-subject[data-subject="physics"] {--sub-color:#79470c;--sub-bg:#ffedc1}
-body.christmas-season #jeeHub .hub-subject[data-subject="chemistry"] {--sub-color:#06604c;--sub-bg:#dbf3e8}
-body.christmas-season #jeeHub .hub-challenge-card {
+body:is(.christmas-season,.newyear-season) .study-google {border-color:#b3cabe;color:#143c33}
+body:is(.christmas-season,.newyear-season) #jeeHub .hub-subject {--sub-color:#982941;--sub-bg:#fce4e5}
+body:is(.christmas-season,.newyear-season) #jeeHub .hub-subject[data-subject="physics"] {--sub-color:#79470c;--sub-bg:#ffedc1}
+body:is(.christmas-season,.newyear-season) #jeeHub .hub-subject[data-subject="chemistry"] {--sub-color:#06604c;--sub-bg:#dbf3e8}
+body:is(.christmas-season,.newyear-season) #jeeHub .hub-challenge-card {
   background:var(--pine-tint);color:var(--pine-text);border-color:var(--pine-line)
 }
-body.christmas-season #jeeHub .hub-challenge-card p {color:var(--pine-muted)}
-body.christmas-season #jeeHub .hub-challenge-card .hub-primary,
-body.christmas-season #introModal .intro-btn {
+body:is(.christmas-season,.newyear-season) #jeeHub .hub-challenge-card p {color:var(--pine-muted)}
+body:is(.christmas-season,.newyear-season) #jeeHub .hub-challenge-card .hub-primary,
+body:is(.christmas-season,.newyear-season) #introModal .intro-btn {
   background:linear-gradient(115deg,#b42e49,#911f38)!important;color:#fffaf0!important;
   border-color:#bd5163!important;box-shadow:0 5px 16px #73152b24!important
 }
-body.christmas-season :is(#screen-subjects,#screen-chapters,#screen-levels,#screen-jeearena,#screen-battle,#introModal) {
+body:is(.christmas-season,.newyear-season) :is(#screen-subjects,#screen-chapters,#screen-levels,#screen-jeearena,#screen-battle,#introModal) {
   --brass:var(--pine-link);--brass-light:var(--pine-berry);--parchment:var(--pine-text);
   --parchment-dim:var(--pine-muted);--glass:var(--pine-card);--glass-border:var(--pine-line);
   --navy:var(--pine-card);--navy-deep:var(--pine-page);color:var(--pine-text)
 }
-body.christmas-season :is(#screen-subjects,#screen-chapters,#screen-levels,#screen-jeearena,#screen-battle)
+body:is(.christmas-season,.newyear-season) :is(#screen-subjects,#screen-chapters,#screen-levels,#screen-jeearena,#screen-battle)
 :is(.card-item,.widget-panel,.card,.back-btn):not(.active,.locked):not(:hover) {
   background:var(--pine-card)!important;border-color:var(--pine-line)!important;color:var(--pine-text)!important
 }
-body.christmas-season #introModal {background:var(--pine-page)!important}
-body.christmas-season #introModal .intro-bg {
+body:is(.christmas-season,.newyear-season) #introModal {background:var(--pine-page)!important}
+body:is(.christmas-season,.newyear-season) #introModal .intro-bg {
   background:radial-gradient(ellipse at 50% 6%,#edb55226,transparent 55%),
     radial-gradient(ellipse at 0 85%,#14705828,transparent 40%),
     radial-gradient(ellipse at 100% 100%,#b32b4222,transparent 45%)!important
 }
-body.christmas-season #introModal h1 {color:var(--pine-text)!important;text-shadow:none!important}
-body.christmas-season #introModal h1 span {color:var(--pine-berry)!important}
-body.christmas-season #introModal :is(.intro-input,.std-btn) {
+body:is(.christmas-season,.newyear-season) #introModal h1 {color:var(--pine-text)!important;text-shadow:none!important}
+body:is(.christmas-season,.newyear-season) #introModal h1 span {color:var(--pine-berry)!important}
+body:is(.christmas-season,.newyear-season) #introModal :is(.intro-input,.std-btn) {
   background:var(--pine-card)!important;color:var(--pine-text)!important;border-color:var(--pine-line)!important
 }
-body.christmas-season #introModal .intro-input::placeholder {color:var(--pine-muted)}
-body.christmas-season #introModal .std-btn.active {
+body:is(.christmas-season,.newyear-season) #introModal .intro-input::placeholder {color:var(--pine-muted)}
+body:is(.christmas-season,.newyear-season) #introModal .std-btn.active {
   background:var(--pine-tint)!important;border-color:var(--pine-link)!important;box-shadow:none
 }
-body.christmas-season #introModal .std-btn.active::before {display:none}
-body.christmas-season #introModal :is(.std-btn-num,.std-btn-sub,.std-selector-label) {
+body:is(.christmas-season,.newyear-season) #introModal .std-btn.active::before {display:none}
+body:is(.christmas-season,.newyear-season) #introModal :is(.std-btn-num,.std-btn-sub,.std-selector-label) {
   opacity:1;color:var(--pine-muted)
 }
-body.christmas-season #introModal .std-btn.active span {color:var(--pine-link)}
-body.christmas-season #introModal .intro-form {box-shadow:0 10px 32px #081f2024}
-body.christmas-season #introModal .install-entry {background:var(--pine-card);color:var(--pine-text);border-color:var(--pine-line)}
+body:is(.christmas-season,.newyear-season) #introModal .std-btn.active span {color:var(--pine-link)}
+body:is(.christmas-season,.newyear-season) #introModal .intro-form {box-shadow:0 10px 32px #081f2024}
+body:is(.christmas-season,.newyear-season) #introModal .install-entry {background:var(--pine-card);color:var(--pine-text);border-color:var(--pine-line)}
 
-body.christmas-season #mainApp .topbar {
+body:is(.christmas-season,.newyear-season) #mainApp .topbar {
   background:var(--pine-card)!important;border-color:var(--pine-line)!important
 }
-body.christmas-season #appTitleText {color:var(--pine-link)!important}
+body:is(.christmas-season,.newyear-season) #appTitleText {color:var(--pine-link)!important}
 @media(max-width:600px),(max-height:760px) {
-  body.christmas-season #introModal {overflow:auto;align-items:safe center}
-  body.christmas-season #introModal .intro-content {padding:24px 16px 56px;width:min(100%,520px);box-sizing:border-box}
-  body.christmas-season #introModal h1 {font-size:clamp(26px,10vw,44px)!important}
-  body.christmas-season #introModal .intro-content p {font-size:1rem!important;line-height:1.55!important;margin:14px 0 18px}
-  body.christmas-season #introModal .intro-form {padding:16px}
-  body.christmas-season #introModal .intro-input {font-size:16px}
-  body.christmas-season #introModal .intro-btn {font-size:16px;padding:14px 8px}
+  body:is(.christmas-season,.newyear-season) #introModal {overflow:auto;align-items:safe center}
+  body:is(.christmas-season,.newyear-season) #introModal .intro-content {padding:24px 16px 56px;width:min(100%,520px);box-sizing:border-box}
+  body:is(.christmas-season,.newyear-season) #introModal h1 {font-size:clamp(26px,10vw,44px)!important}
+  body:is(.christmas-season,.newyear-season) #introModal .intro-content p {font-size:1rem!important;line-height:1.55!important;margin:14px 0 18px}
+  body:is(.christmas-season,.newyear-season) #introModal .intro-form {padding:16px}
+  body:is(.christmas-season,.newyear-season) #introModal .intro-input {font-size:16px}
+  body:is(.christmas-season,.newyear-season) #introModal .intro-btn {font-size:16px;padding:14px 8px}
 }
 
-body.christmas-season #introModal:has(.christmas-expedition) {
+body:is(.christmas-season,.newyear-season) #introModal:has(.christmas-expedition) {
   overflow-y:auto;align-items:safe center;
 }
-body.christmas-season #introModal:has(.christmas-expedition) #introSubtitleText {display:none}
-body.christmas-season #introModal .intro-content:has(.christmas-expedition) {
+body:is(.christmas-season,.newyear-season) #introModal:has(.christmas-expedition) #introSubtitleText {display:none}
+body:is(.christmas-season,.newyear-season) #introModal .intro-content:has(.christmas-expedition) {
   box-sizing:border-box;width:min(100%,600px);padding:20px 16px 44px;
 }
-body.christmas-season #introModal:has(.christmas-expedition) h1 {font-size:clamp(32px,9vw,50px)!important}
+body:is(.christmas-season,.newyear-season) #introModal:has(.christmas-expedition) h1 {font-size:clamp(32px,9vw,50px)!important}
+
+body.newyear-season{--jee-bg:#10152e;--jee-surface:#1a2142;--jee-line:#494e83;--jee-ink:#faf8ff;--jee-muted:#c4c7ed; background:linear-gradient(150deg,#10142d,#241b47)!important}
+body.newyear-season.theme-light{--jee-bg:#f2f3ff;--jee-surface:white;--jee-line:#cfd1eb;--jee-ink:#191e47;--jee-muted:#474d79;background:linear-gradient(150deg,#faf8ff,#e9ecff)!important}
+body.newyear-season #jeeHub{border-top:4px solid #dec078;padding-top:14px}
+body.newyear-season #jeeHub .hub-feature{background:linear-gradient(115deg,#24295e,#503790);border:1px solid #9084ca}
+body.newyear-season #jeeHub .hub-feature :is(h3,p){color:#fff!important}
+body.newyear-season #jeeHub .hub-feature .hub-primary{background:#ffe1a2!important;color:#201f48!important}
+body.newyear-season #introModal{overflow-y:auto!important;background:radial-gradient(ellipse at top,#3c3371,#111631)!important}
+body.newyear-season #introModal .intro-content{margin:auto;padding:16px}
+body.newyear-season #introModal h1{color:#ffe2a6!important;-webkit-text-fill-color:#ffe2a6!important;font-size:clamp(32px,9vw,50px)!important}
+body.newyear-season #introSubtitleText{display:none}
+
+body.newyear-season {
+  --pine-page:#10152e;--pine-card:#1a2142;--pine-tint:#303965;--pine-line:#62699a;
+  --pine-text:#faf8ff;--pine-muted:#d5d8fa;--pine-link:#ffe2a6;--pine-berry:#c8bafa;
+}
+body.newyear-season.theme-light {
+  --pine-page:#f2f3ff;--pine-card:#fff;--pine-tint:#e9eaff;--pine-line:#c2c6e5;
+  --pine-text:#191e47;--pine-muted:#474d79;--pine-link:#4038a0;--pine-berry:#672fa1;
+}
+body.newyear-season #introModal .intro-form{background:var(--pine-card)!important;color:var(--pine-text)!important}
+body.newyear-season #introModal .intro-btn,body.newyear-season #jeeHub .hub-challenge-card .hub-primary,
+body.newyear-season #jeeHub .hub-heading .hub-segment button[aria-pressed="true"]{
+ background:#5141a3!important;color:white!important;border-color:#8977df!important
+}

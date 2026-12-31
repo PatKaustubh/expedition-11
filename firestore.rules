@@ -62,20 +62,23 @@ service cloud.firestore {
         let india = request.time + duration.value(330, 'm');
         return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'
           && ((india.month() == 12 && india.day() >= 25 && year == string(india.year()))
-          || (india.month() == 1 && india.day() <= 1 && year == string(india.year() - 1)));
+          || (india.month() == 1 && india.day() <= 5 && year == string(india.year() - 1)));
       }
       match /players/{uid} {
         function valid() {
           let p = request.resource.data;
+          let india = request.time + duration.value(330, 'm');
+          let bonus = india.month() == 1 && india.day() >= 2;
           return playing() && uid == request.auth.uid
             && p.keys().hasOnly(['entry','stars','cursor','updated','tried','reviewed'])
-            && p.get('tried',0) is int && p.get('tried',0) >= 0 && p.get('tried',0) < 16777216
+            && p.get('tried',0) is int && p.get('tried',0) >= 0 && p.get('tried',0) < (bonus ? 1073741824 : 16777216)
             && p.get('reviewed',0) is int && p.get('reviewed',0) >= 0 && p.get('reviewed',0) < 16777216
             && p.entry.matches('[a-zA-Z0-9]{20}')
-            && p.updated == request.time && p.cursor is int && p.cursor >= -1 && p.cursor < 24
-            && p.stars is list && p.stars.size() <= 24
+            && p.updated == request.time && p.cursor is int && p.cursor >= -1 && p.cursor < (bonus ? 30 : 24)
+            && p.stars is list && p.stars.size() <= (bonus ? 30 : 24)
             && p.stars.toSet().size() == p.stars.size()
-            && p.stars.hasOnly([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]);
+            && p.stars.hasOnly([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29])
+            && (bonus || !p.stars.hasAny([24,25,26,27,28,29]));
         }
         allow get: if playing() && uid == request.auth.uid;
         allow create: if valid()
