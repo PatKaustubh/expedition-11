@@ -9692,7 +9692,7 @@ function setBodyThemeClass(themeClass) {
   // layout classes, not per-subject theme classes — they must survive this
   // reset or the sidebar layout and full-screen popups silently break every
   // time a screen re-themes the body (i.e. constantly).
-  const persist = ['focus-active', 'fx-glow-pulse', 'has-sidebar', 'sidebar-collapsed', 'exam-lockdown-active', 'theme-light', 'mobile-nav-open']
+  const persist = ['focus-active', 'fx-glow-pulse', 'has-sidebar', 'sidebar-collapsed', 'exam-lockdown-active', 'theme-light', 'mobile-nav-open', 'christmas-season', 'newyear-season']
     .filter(c => document.body.classList.contains(c));
   document.body.className = themeClass || '';
   persist.forEach(c => document.body.classList.add(c));

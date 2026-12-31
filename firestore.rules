@@ -68,7 +68,7 @@ service cloud.firestore {
         function valid() {
           let p = request.resource.data;
           let india = request.time + duration.value(330, 'm');
-          let bonus = india.month() == 1 && india.day() >= 2;
+          let bonus = india.month() == 1;
           return playing() && uid == request.auth.uid
             && p.keys().hasOnly(['entry','stars','cursor','updated','tried','reviewed'])
             && p.get('tried',0) is int && p.get('tried',0) >= 0 && p.get('tried',0) < (bonus ? 1073741824 : 16777216)

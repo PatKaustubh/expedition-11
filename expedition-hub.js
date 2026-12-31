@@ -1492,7 +1492,7 @@
   function season(now) {
     const date = new Date(now + ist);
     const year = date.getUTCFullYear() - Number(date.getUTCMonth() === 0);
-    const start = Date.UTC(year,11,25) - ist, bonusStart = Date.UTC(year+1,0,2) - ist, end = Date.UTC(year+1,0,6) - ist;
+    const start = Date.UTC(year,11,25) - ist, bonusStart = Date.UTC(year+1,0,1) - ist, end = Date.UTC(year+1,0,6) - ist;
     return now >= start && now < end ? {year,bonusStart,end} : null;
   }
 
@@ -1692,7 +1692,7 @@
       ['A string’s vibrating length is halved at fixed tension and linear density. How does the fundamental frequency change?','It doubles. Wave speed is unchanged and f = v/(2L).'],
       ['Why does a catalyst leave the equilibrium constant unchanged at fixed temperature?','It speeds up both directions without changing the standard Gibbs energy difference. K depends on that difference and temperature.']
     ];
-    const daysOpen=()=>Math.min(8,9-Math.ceil((event.bonusStart-Date.now())/86400000));
+    const daysOpen=()=>Math.min(8,8-Math.ceil((event.bonusStart-Date.now())/86400000));
     const dayLabel=d=>d===7?'Jan 1':'Dec '+(25+d);
     const missed=()=>indices(session.tried&~earned).filter(allowed);
 
@@ -1809,7 +1809,7 @@
         root.querySelector('.winter svg')?.remove();
         root.querySelector('.winter').setAttribute('aria-label','New Year Bonus');
         dialog.setAttribute('aria-label','New Year Bonus');
-        root.querySelector('.copy .label').textContent='✦ '+(event.year+1)+'  /  January 2–5';
+        root.querySelector('.copy .label').textContent='✦ '+(event.year+1)+'  /  January 1–5';
         root.querySelector('.copy h2').textContent='New Year Bonus';
         root.querySelector('.copy p').textContent='30 JEE questions · 24 recall cards';
         root.querySelector('.notice').textContent='Your Christmas stars carry over. Solve six new questions to climb the leaderboard.';
@@ -1851,7 +1851,7 @@
         ${scene('snow'+panels.length)}
         <div class="copy"><div class="label">★ Christmas week</div>
         <h2>Christmas Expedition</h2><p>24 JEE questions · Daily gifts · Share your stars</p>
-        <div class="actions"><div class="winter-buttons"><button hidden class="new-round">Play six new questions</button><button class="launch">Start challenge →</button><button class="gift-link">Daily gifts</button><button class="rank-link">Leaderboard</button></div><div><small class="deadline">Ends Jan 1 · 11:59 PM IST</small><time role="timer"></time></div></div><aside class="notice">Coming Jan 2–5 · New Year Bonus adds six questions. Your stars carry over. Ends Jan 5 at 11:59 PM IST.</aside></div>
+        <div class="actions"><div class="winter-buttons"><button hidden class="new-round">Play six new questions</button><button class="launch">Start challenge →</button><button class="gift-link">Daily gifts</button><button class="rank-link">Leaderboard</button></div><div><small class="deadline">Ends Dec 31 · 11:59 PM IST</small><time role="timer"></time></div></div><aside class="notice">New Year Bonus begins at midnight IST on Jan 1. Six new questions. Your stars carry over. Ends Jan 5 at 11:59 PM IST.</aside></div>
         </section><dialog aria-label="Christmas Expedition"><div class="top"><div><div class="label">Event ends in</div><time role="timer"></time></div><button class="close">Close ×</button></div><small class="sync" role="status"></small><div class="body"></div></dialog>`;
       if(selector.startsWith('#jeeHub')){
         host.classList.add('student-home');
@@ -1959,7 +1959,7 @@
         });
         ctx.textAlign='center';
         line(indices(session.reviewed).length+' recall cards reviewed',942,38);
-        line(bonus?'JAN 2 - 5, '+(event.year+1):'DEC 25, '+event.year+'   —   JAN 1, '+(event.year+1),1001,28,'#c1e2d3');
+        line(bonus?'JAN 1 - 5, '+(event.year+1):'DEC 25, '+event.year+'   —   DEC 31, '+event.year,1001,28,'#c1e2d3');
         body.append(canvas);
         const actions=document.createElement('div');actions.className='actions';body.append(actions);
         button('All rounds',menu,actions).className='close';

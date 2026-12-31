@@ -688,3 +688,58 @@ body.newyear-season #introModal .intro-btn,body.newyear-season #jeeHub .hub-chal
 body.newyear-season #jeeHub .hub-heading .hub-segment button[aria-pressed="true"]{
  background:#5141a3!important;color:white!important;border-color:#8977df!important
 }
+
+/* New Year palette across navigation, study tools, practice and revision. */
+body.newyear-season {
+  --navy:var(--pine-card)!important;--navy-deep:var(--pine-page)!important;
+  --glass:var(--pine-card)!important;--glass-border:var(--pine-line)!important;
+  --line:var(--pine-line)!important;--parchment:var(--pine-text)!important;
+  --parchment-dim:var(--pine-muted)!important;--brass:var(--pine-link)!important;
+  --brass-light:var(--pine-berry)!important;--violet:var(--pine-berry)!important;
+  --jee-primary:#5340a8;--jee-soft:#eeeaff;
+  --hub-card:var(--pine-card);--hub-soft:var(--pine-tint);--hub-text:var(--pine-text);
+  --hub-sub:var(--pine-muted);--hub-accent:var(--pine-link);--hub-border:var(--pine-line);
+  color:var(--pine-text);
+}
+body.newyear-season #bgCanvas {opacity:.13!important}
+body.newyear-season #sidebarNav{
+  background:linear-gradient(155deg,#282153,#10152e)!important;border-color:#625598!important
+}
+body.newyear-season #sidebarNav :is(.sb-brand span,.sb-item,.sb-icon){color:#f4efff!important}
+body.newyear-season #sidebarNav :is(.sb-logo,.sb-item.active,.sb-item.active .sb-icon){
+  background:#ffe2a6!important;color:#24194d!important
+}
+body.newyear-season #sidebarNav .sb-item:not(.active):hover{background:#453979!important}
+body.newyear-season #sidebarNav :is(.hub-nav-label,.hub-nav-more summary){color:#e0ceff!important}
+body.newyear-season #jeeHub .hub-feature .hub-segment button[aria-pressed=true]{color:#392577;background:#fff2cf}
+body.newyear-season #jeeHub .hub-subject{--sub-color:#463699;--sub-bg:#ebe7ff}
+body.newyear-season #jeeHub .hub-subject[data-subject=physics]{--sub-color:#724408;--sub-bg:#ffebc1}
+body.newyear-season #jeeHub .hub-subject[data-subject=chemistry]{--sub-color:#214694;--sub-bg:#deeaff}
+body.newyear-season #mainApp :is(.card,.side-panel,.widget-panel,.modal-box,#qCard,.hub-overview,.hub-tool-grid button,.hub-subject){
+  background:var(--pine-card)!important;color:var(--pine-text)!important;border-color:var(--pine-line)!important
+}
+body.newyear-season #mainApp :is(.hub-tool-grid button,.hub-subject):hover{border-color:var(--pine-link)!important}
+body.newyear-season #qCard #qText{color:var(--pine-text)!important;text-shadow:none}
+body.newyear-season #qCard .opt:not(.correct,.wrong,.selected,.eliminated):not(:disabled){
+  background:var(--pine-tint)!important;color:var(--pine-text)!important;border-color:var(--pine-line)!important
+}
+body.newyear-season #qCard .opt:not(:disabled):hover{outline:2px solid var(--pine-link)}
+body.newyear-season #qCard .hint-content-box{background:var(--pine-tint);border-color:var(--pine-line)}
+body.newyear-season #qCard .hint-tier-label{color:var(--pine-link)}
+body.newyear-season #qCard .hint-body-text{color:var(--pine-text)}
+body.newyear-season :is(.jee-library,#visualPracticeDialog){
+  --jee-bg:#f4f1ff;--jee-ink:#221d48;--jee-line:#d4cfeb;--jee-surface:#fff;
+  --hub-text:#231952;--hub-sub:#514972;--hub-card:#fff;--hub-soft:#eeeaff;
+  --hub-border:#cfc7ea;--hub-accent:#47308e;
+  background:#f8f7ff!important;color:#221d48!important;border-color:#9d8cdd!important
+}
+body.newyear-season .library-header{border-bottom:2px solid #bb9147;padding-bottom:12px}
+body.newyear-season .library-header h2{color:#392876}
+body.newyear-season .jee-library :is(.hub-outline,.hub-segment button:not([aria-pressed=true])){color:#4d358b;background:white;border-color:#c9c1e4}
+body.newyear-season .jee-library :is(.hub-segment,.library-subjects) button[aria-pressed=true]{
+ background:#503d9b;color:white;border-color:#503d9b
+}
+body.newyear-season.theme-light #introModal{background:radial-gradient(ellipse at top,#ddd7ff,#faf9ff)!important}
+body.newyear-season.theme-light #introModal h1,body.newyear-season.theme-light #introModal h1 span{
+ color:#382975!important;-webkit-text-fill-color:#382975!important
+}
