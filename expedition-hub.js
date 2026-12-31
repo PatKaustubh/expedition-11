@@ -1627,7 +1627,97 @@
     @media(prefers-reduced-motion:reduce){.snow{animation:none}}
     @media(max-width:740px){.copy{padding:18px}.copy p{max-width:100%;font-size:13px}.copy .actions{flex-direction:column;align-items:flex-start;gap:10px}.actions button{padding:11px 12px}.winter svg{height:auto;width:53%;max-width:53%;bottom:0;right:-2%}.copy h2{font-size:clamp(23px,6vw,30px)}dialog{padding:18px}time{font-size:13px}}
     @media(max-width:390px){.winter svg{max-width:46%;width:46%}}
+    :host(.newyear) .winter{container-type:inline-size;background:linear-gradient(110deg,#101638,#292064)}
+    :host(.newyear) .winter:before{display:none}
+    .celebrate{position:absolute;inset:0 0 0 45%;isolation:isolate}
+    .winter svg.summit{position:absolute;width:100%;height:100%;max-width:none;inset:0;mask-image:linear-gradient(90deg,transparent,#000 20%);pointer-events:none}
+    .celebrate .burst{animation:skyBloom 3.6s ease-out infinite;transform-origin:0 0}
+    @keyframes skyBloom{
+      0%{opacity:0;transform:translateY(56px) scale(.025)}
+      9%{opacity:1;transform:translateY(0) scale(.075)}
+      35%{opacity:1;transform:scale(.9)}
+      59%{opacity:.92;transform:translateY(4px) scale(1)}
+      85%,100%{opacity:0;transform:translateY(28px) scale(1.13)}
+    }
+    .celebrate.paused .burst{animation:none}
+    .spark-toggle{position:absolute;right:12px;top:12px;background:#0b103dcc;border:1px solid #ffffff66;color:#fff;font:700 14px system-ui;width:34px;height:34px;padding:0;border-radius:50%}
+    @media(prefers-reduced-motion:reduce){.celebrate .burst{animation:none}.spark-toggle{display:none}}
+    .star-card{position:absolute;bottom:22px;left:16%;right:6%;padding:15px 20px;background:linear-gradient(120deg,#16183af7,#30205afa);border:1px solid #f4daa466;box-shadow:0 6px 25px #090d2a55;border-radius:18px}
+    .star-line{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#fff;font-weight:700;font-size:15px}
+    .star-line b{font-size:19px;color:#ffdc85;font-variant-numeric:tabular-nums}
+    .star-line i{font-style:normal;color:#ffdc85;margin-right:6px}
+    .star-line span:last-child{color:#eee6ff;font-size:13px}
+    .progress-track{display:flex;gap:4px;margin:9px 0 7px}
+    .progress-track span{flex:1;border-radius:8px;height:8px;background:#ffffff29;overflow:hidden}
+    .progress-track span:before{content:'';background:linear-gradient(90deg,#ffb852,#fff0ac);display:block;width:var(--fill);height:100%}
+    .star-card small{color:#e2dcff}
+    :host(.newyear) .copy{position:relative;width:52%;padding:25px 20px 25px 28px}
+    :host(.newyear) .copy h2{font-size:clamp(32px,4.2cqw,48px);margin:7px 0}
+    :host(.newyear) .copy p{margin:0 0 14px;color:#e4deff;font-size:14px}
+    :host(.newyear) .notice{background:transparent;color:#f4deaf;font-size:13px;padding:0;margin:9px 0 0}
+    :host(.newyear) .actions{gap:14px}
+    :host(.newyear) .deadline{color:#ede5ff}
+    :host(.newyear) .deadline+time{color:#ffdf9c}
+    :host(.newyear) .launch{background:#ece4ff;color:#29194d}
+    :host(.newyear) .new-round{background:linear-gradient(110deg,#ffda81,#ffedb8);font-size:15px}
+    @container(min-width:430px) and (max-width:920px){
+      .winter .celebrate{background:linear-gradient(#221858,#623a98 40%,transparent 85%)}
+      .winter .celebrate svg.summit{width:415px;margin:auto;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+    }
+    @container(max-width:920px){
+      :host(.newyear) .winter .copy{width:100%;padding:215px 18px 18px}
+      .winter .celebrate{inset:0 0 auto;height:210px;z-index:1;pointer-events:none}
+      .winter .spark-toggle{pointer-events:auto;top:9px;right:9px}
+      .winter svg.summit{mask-image:linear-gradient(#000 68%,transparent);height:210px;width:100%;max-width:none;inset:0}
+      .winter .star-card{bottom:0;left:16px;right:16px;padding:10px 14px;border-radius:14px}
+      .winter .star-line{font-size:14px}
+      .winter .star-line b{font-size:16px}
+      .winter .progress-track{margin:6px 0;height:7px}
+      .winter .star-card small{font-size:11px}
+      :host(.newyear) .winter .copy h2{font-size:28px}
+      :host(.newyear) .winter .copy .label{margin-top:8px}
+      :host(.newyear) .winter .copy p{margin-bottom:10px}
+      :host(.newyear) .winter .copy .notice{font-size:12px}
+      :host(.newyear) .copy .actions>div:last-child{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    }
   `;
+  function summitScene(){
+    const repeat=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('');
+    const shell=(x,y,r,color,delay)=>`<g transform="translate(${x} ${y}) scale(${r})" stroke="${color}" fill="${color}">
+      <g class="burst" style="animation-delay:${delay}s">
+      ${repeat(32,i=>`<g transform="rotate(${i*11.25}) scale(${[1,.64,.84,.57][i%4]})">
+        <path d="M0 -11 Q1 -48 6 -77" fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 4 3 5 6 4 15 4 22"/>
+        <circle cx="7" cy="-84" r="2.3"/><circle cx="5" cy="-94" r="1.5" fill="white"/>
+        </g>`)}
+      <circle r="5" fill="#fff8bd"/></g></g>`;
+    return `<svg class="summit" viewBox="0 0 600 390" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="night" x2="0" y2="1"><stop stop-color="#201859"/><stop offset=".42" stop-color="#7036a3"/><stop offset=".63" stop-color="#ee779c"/><stop offset="1" stop-color="#151939"/></linearGradient>
+        <linearGradient id="ridge" x2=".2" y2="1"><stop stop-color="#6263c8"/><stop offset=".84" stop-color="#171b48"/></linearGradient>
+        <radialGradient id="aura"><stop stop-color="#ffdb91" stop-opacity=".55"/><stop offset="1" stop-color="#fa7b9e" stop-opacity="0"/></radialGradient>
+      </defs>
+      <path fill="url(#night)" d="M0 0H600V390H0Z"/>
+      <circle cx="326" cy="216" r="180" fill="url(#aura)"/>
+      ${repeat(84,i=>`<circle cx="${(i*107)%600}" cy="${(i*i*43+7*i)%219}" r="${i%3*.45+.6}" fill="#ffefd8" opacity=".7"/>`)}
+      ${shell(170,106,.88,'#ffdc86',-1.2)}
+      ${shell(392,65,.57,'#96f8ff',-2.2)}
+      ${shell(520,124,.9,'#ffaddd',-1.67)}
+      ${shell(272,53,.36,'#efdfff',-.72)}
+      <path fill="#855196" d="M0 198L58 180 136 238 217 190 310 233 427 176 488 223 561 167 600 194V390H0Z"/>
+      <path fill="#45418a" d="M0 252L122 206 174 237 243 214 362 265 494 198 563 225 600 210V390H0Z"/>
+      <path d="M321 156V91" stroke="#ffe6af" stroke-width="4"/><circle cx="321" cy="90" r="4" fill="#fffbc1"/>
+      <path d="M323 94Q340 86 357 96T393 97L381 112 392 127Q373 134 356 126T323 125Z" fill="#ffcc55"/>
+      <text x="336" y="117" fill="#361956" font-family="system-ui" font-size="21" font-weight="900">11</text>
+      <path fill="url(#ridge)" d="M-20 345L148 245 182 255 250 199 270 205 321 148 352 176 369 174 459 253 482 238 633 326V390H0Z"/>
+      <path fill="#252563" d="M321 148L300 216 336 204 372 247 411 265 454 336 514 321 369 174 352 176Z"/>
+      <path fill="#fff3dc" d="M197 243L250 199 270 205 321 148 352 176 369 174 428 227 374 201 395 229 331 185 328 205 313 182 278 225 284 208 245 233 254 213Z"/>
+      <path fill="#bda9fb" d="M321 148L352 176 369 174 428 227 374 201 395 229 331 185 328 205Z"/>
+      <path fill="#181947" d="M0 263Q133 249 284 319L600 237V390H0Z"/>
+      <path d="M142 351C146 287 423 293 319 259S329 224 295 208L310 189" stroke="#ffde93" stroke-dasharray="4 7" stroke-linecap="round" stroke-width="3" fill="none"/>
+      ${repeat(32,i=>`<path transform="translate(${i*20} ${343-(i%5)*9}) scale(${.5+(i%7)*.13})" fill="#0d1130" d="M0 -60L-12 -33H-7L-18 -12H-11L-23 10H23L11 -12H18L7 -33H12Z"/>`)}
+      <path fill="#0d1130" d="M0 321Q174 303 305 338L600 298V390H0Z"/>
+    </svg>`;
+  }
   function scene(id) {
     const fir=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><path fill="#073d39" d="M0 0l-23 46h10l-22 34h14l-24 35h90L21 80h14L13 46h10Z"/><path fill="#e0f8eb" d="M0 0l-16 32 16-6 16 6ZM-13 46l-14 22 27-10 27 10-14-22 10 1-23-9-23 9ZM-21 80l-15 22 36-13 36 13-15-22 14 1-35-12-35 12Z"/></g>`;
     return `<svg aria-hidden="true" viewBox="0 0 430 210" preserveAspectRatio="xMaxYMax meet">
@@ -1807,6 +1897,18 @@
         dialog.close();
         host.classList.add('newyear');
         root.querySelector('.winter svg')?.remove();
+        const art=document.createElement('div');
+        art.className='celebrate';
+        art.innerHTML=summitScene()+'<button class="spark-toggle" type="button" aria-label="Pause fireworks" title="Pause fireworks">Ⅱ</button><div class="star-card"><div class="star-line"><span><i>★</i>Your stars</span><span><b>0</b> / 30</span></div><div class="progress-track" role="progressbar" aria-label="Stars earned" aria-valuemin="0" aria-valuemax="30">'+'<span></span>'.repeat(5)+'</div><small></small></div>';
+        root.querySelector('.winter').prepend(art);
+        const toggle=art.querySelector('button');
+        toggle.onclick=()=>{
+          const paused=art.classList.toggle('paused');
+          toggle.textContent=paused?'▶':'Ⅱ';
+          toggle.title=paused?'Play fireworks':'Pause fireworks';
+          toggle.setAttribute('aria-label',toggle.title);
+        };
+
         root.querySelector('.winter').setAttribute('aria-label','New Year Bonus');
         dialog.setAttribute('aria-label','New Year Bonus');
         root.querySelector('.copy .label').textContent='✦ '+(event.year+1)+'  /  January 1–5';
@@ -1835,6 +1937,18 @@
       const remaining=Math.floor(left/86400)+'d '+two(left/3600%24)+':'+two(left/60)+':'+two(left);
       panels.forEach(({root,refreshHome})=>{
         if(session)refreshHome?.();
+        if(bonus){
+          const stars=total(), track=root.querySelector('.progress-track');
+          if(track.getAttribute('aria-valuenow')!==String(stars)||track.dataset.mask!==String(earned)){
+            track.dataset.mask=String(earned);
+            track.setAttribute('aria-valuenow',stars);
+            root.querySelector('.star-line b').textContent=stars;
+            [...track.children].forEach((el,i)=>el.style.setProperty('--fill',Math.min(6,Math.max(0,stars-i*6))*100/6+'%'));
+            const won=count(4);
+            root.querySelector('.star-card small').textContent=stars===30?'All 30 stars earned!':won===6?'All six New Year stars earned!':won+' of 6 New Year stars earned';
+            root.querySelector('.new-round').textContent=won===6?'Review New Year questions':won?'Continue New Year round':'Play six new questions';
+          }
+        }
         root.querySelectorAll('time').forEach(t=>t.textContent=remaining);
         root.querySelector('.launch').textContent=total()===capacity()?'Review all '+capacity()+' stars':earned?'Continue · '+total()+'/'+capacity()+' ★':'Start challenge →';
       });
@@ -2060,7 +2174,7 @@
           const pending=missed().length;
           second.textContent='Second chance'+(pending?' ('+pending+')':'');
           bonus.textContent=unlocked()?'Advanced bonus':'Advanced bonus (locked)';
-          root.querySelector('.copy p').textContent=total()+' of '+capacity()+' stars | '+indices(session.reviewed).length+' of 24 cards reviewed';
+          root.querySelector('.copy p').textContent=(host.classList.contains('newyear')?'':total()+' of '+capacity()+' stars | ')+indices(session.reviewed).length+' of 24 cards reviewed';
         };
       }
       root.querySelector('.gift-link').onclick=()=>{if(update()){retry();dialog.showModal();calendar();}};
