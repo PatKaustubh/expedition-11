@@ -252,13 +252,15 @@
     legacy(){queue('legacy',local(legacyKey,{}));},
     async signin(button){
       button.disabled=true;
+      let phase='authentication';
       try{
         if(!window.firebase?.auth){status('Sign-in is offline. Reconnect and refresh the page.');return;}
         if(!linked()){
           const result=await linkAccountWithGoogle();
           if(result.status==='cancelled')return;
         }
-        await getUser().getIdToken(true);
+        phase='sync';
+        if(!linked())throw new Error('Account unavailable');
         const account=getUser();
         const ready=await Promise.race([connect(account),new Promise(r=>setTimeout(()=>r(false),15000))]);
         if(!ready){
@@ -267,6 +269,7 @@
           }
           return;
         }
+        phase='home';
         refreshLoginPanelDisplay();refresh();
         if(button.id==='introGoogle'){
           if(state.explorerName&&state.explorerName!=='Explorer')startApp();
@@ -276,11 +279,25 @@
           }
         }
       }catch(e){
+        const code=/^(auth|app|firestore)\/[a-z-]+$/.test(e?.code)?e.code:'unknown';
+        console.warn('[Expedition] Google sign-in',phase,code);
+        if(linked()){
+          if(phase==='home'){
+            status('Signed in. Reload the page to reopen your dashboard.');
+          }else{
+            if(session){session.failed=true;session.error='Progress sync interrupted.';}
+            status('Signed in. Progress sync interrupted. Retry sync or reload. ('+code+')');
+          }
+          return;
+        }
         status(({
-          'auth/account-exists-with-different-credential':'Use your existing sign-in method for this email.',
+          'auth/account-exists-with-different-credential':'Use the existing sign-in method for this email.',
           'auth/popup-blocked':'Allow pop-ups for this site, then try Google again.',
-          'auth/network-request-failed':'Check your connection and try Google again.'
-        })[e.code]||'Unable to complete sign-in. Please try again.');
+          'auth/network-request-failed':'Check your connection and try Google again.',
+          'auth/too-many-requests':'Too many sign-in attempts. Wait before trying again.',
+          'auth/unauthorized-domain':'Sign-in is unavailable on this domain. Open expedition-11.pages.dev.',
+          'auth/user-disabled':'This account is disabled. Contact the site administrator.'
+        })[code]||'Google sign-in failed ('+code+'). Reopen Google and choose the alternate sign-in button.');
       }
       finally{button.disabled=false;}
     },

@@ -134,16 +134,16 @@ test('Every subject level uses three safe cues independent of answers, stored hi
 test('Google credential linking, returning account and cancellation preserve the correct session',async()=>{
   const html=fs.readFileSync('index.html','utf8');
   const code=html.slice(html.indexOf('async function linkAccountWithGoogle()'),html.indexOf('function isAccountLinked()'));
-  const credential={},state={xp:50,explorerName:'Student'};
+  const popup=Symbol(),credential={},state={xp:50,explorerName:'Student'};
   let calls=0,choice=credential;
-  const auth={currentUser:{uid:'guest',providerData:[],linkWithCredential:async c=>{
+  const auth={currentUser:{uid:'guest',isAnonymous:true,providerData:[],linkWithCredential:async c=>{
     assert.equal(c,credential);
     return {user:{uid:'guest',getIdToken:async()=>{}}};
   }},signInWithCredential:async c=>{
     assert.equal(c,credential);calls++;return {user:{uid:'existing'}};
   }};
   const signin=vm.runInNewContext(code+';linkAccountWithGoogle',{
-    ensureAnonymousAuth:async()=>{},firebase:{auth:()=>auth},requestGoogleCredential:async()=>choice,
+    googlePopupChoice:popup,ensureAnonymousAuth:async()=>{},firebase:{auth:Object.assign(()=>auth,{GoogleAuthProvider:class {setCustomParameters(){}}})},requestGoogleCredential:async()=>choice,
     dbReady:true,db:{ref:()=>({once:async()=>({val:()=>({username:'Returning',xp:130})})})},
     safeKeyPart:x=>x,state,doSave(){},window:{}
   });
@@ -151,7 +151,16 @@ test('Google credential linking, returning account and cancellation preserve the
   auth.currentUser.linkWithCredential=async()=>{throw {code:'auth/credential-already-in-use'}};
   assert.equal((await signin()).user.uid,'existing');
   assert.equal(state.xp,130);
+  auth.currentUser.linkWithCredential=async()=>{throw {code:'auth/email-already-in-use'}};
+  assert.equal((await signin()).user.uid,'existing');
+  auth.currentUser.isAnonymous=false;
+  await assert.rejects(signin(),{code:'auth/email-already-in-use'});
+  auth.currentUser.isAnonymous=true;
+  choice=popup;
+  // Firebase supplies the credential after the alternate popup verifies Google.
+  auth.currentUser.linkWithPopup=async()=>{throw {code:'auth/credential-already-in-use',credential}};
+  assert.equal((await signin()).user.uid,'existing');
   choice=null;
   assert.equal((await signin()).status,'cancelled');
-  assert.equal(calls,1);
+  assert.equal(calls,3);
 });
