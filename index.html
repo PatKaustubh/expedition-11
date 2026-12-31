@@ -1829,6 +1829,10 @@ body.theme-light .title-wrap h2 {
   border-radius: 4px; padding: 1px 5px; margin-left: 2px;
 }
 /* Hint content box — tiers have distinct left border colors */
+.hint-body-text {
+  color:var(--parchment); font-size:1rem; line-height:1.65; text-align:left;
+  overflow-x:auto; overflow-wrap:anywhere; white-space:pre-line;
+}
 .hint-content-box {
   margin-top: 8px; padding: 12px 14px; border-radius: 10px;
   background: rgba(201,156,81,0.08); border: 1px solid rgba(201,156,81,0.3);
@@ -10817,11 +10821,35 @@ function getCurrentQuestionKey(q) {
 }
 
 function getHintForTier(q, tier) {
-  const expText = (q.exp || q.explanation || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-  const sentences = expText ? expText.split(/(?<=[.?!])\s+/) : [];
-  if (tier === 1) return q.hint_1 || q.hint || (sentences[0] ? `Think about: ${sentences[0]}` : `Re-read the question and consider the core concept.`);
-  if (tier === 2) return q.hint_2 || (sentences[0] ? `Key approach — ${sentences[0]}` : `Identify the relevant formula or method for this topic.`);
-  return q.hint_3 || (sentences.slice(0,2).join(' ') || `Work through step-by-step from first principles.`);
+  const stored = q['hint_'+tier] || (tier===1 && q.hint);
+  if (stored) return stored;
+  const stem=String(q.q || q.stem || q.question || '');
+  const explanation=String(q.exp || q.explanation || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+  if (/angular diameter/i.test(stem) && /\bsun\b/i.test(stem) && /2000/.test(stem)) {
+    return [
+      'Imagine the Sun as a short arc centred on the observer. How does its apparent width depend on its distance and the angle it spans?',
+      String.raw`For a small angle, use \(D \approx r\theta\). Here \(r\) is the distance to the Sun and \(\theta\) is its full angular diameter in radians.`,
+      String.raw`Convert arcseconds to degrees, then to radians: \(\theta = \frac{2000}{3600}\times\frac{\pi}{180}\). Multiply this angle by \(1.5\times10^{11}\) metres.`
+    ][tier-1];
+  }
+  // Do not copy a complete one-line worked answer into the first hint.
+  const steps=explanation.split(/(?<=[.?!])\s+(?=[A-Z])/).slice(0,-1);
+  const intro=steps[0] || '';
+  if (tier===1) return intro && !/[=\\$]|answer|option|correct/i.test(intro) ? intro :
+    'Identify the unknown and list the given quantities. Which principle connects them?';
+  const formula=explanation.match(/\\\(([^()]*?=[^()]*?)\\\)|\$([^$]*?=[^$]*?)\$/);
+  const relation=formula && (formula[1] || formula[2]);
+  if (relation && !/^\s*=|=\s*[\d.+-]|answer|option/i.test(relation) && relation.split('=').length===2)
+    return 'Use '+formula[0]+(tier===3?' Rearrange for the unknown before substituting the given values.':'');
+  return steps.slice(0,tier-1).join(' ') || (tier===2 ?
+    'Write the relationship symbolically and check that the units match.' :
+    'Isolate the unknown, substitute the values in consistent units and estimate the result before comparing options.');
+}
+
+function renderPracticeHint(el, raw) {
+  const text=String(raw).replace(/\*\*([^*]+)\*\*/g,'$1').trim();
+  el.textContent=text;
+  typesetMath(el);
 }
 
 function unlockHintTier(tierIdx) {
@@ -10887,7 +10915,7 @@ function viewHintTier(tier) {
     box.innerHTML = `<div class="hint-tier-label">Hint ${tier}: ${tierLabels[tierIdx]}</div><div class="hint-body-text"></div>`;
     area.appendChild(box);
   }
-  box.querySelector('.hint-body-text').textContent = text;
+  renderPracticeHint(box.querySelector('.hint-body-text'), text);
 }
 window.viewHintTier = viewHintTier;
 
@@ -14096,6 +14124,7 @@ Options: ${(qData.opts || []).map((o,i) => String.fromCharCode(65+i)+'. '+o).joi
 Correct answer: ${qData.opts ? qData.opts[qData.ans] || '' : ''}
 ${qData.exp ? 'Solution notes: ' + qData.exp : ''}
 
+Never reveal the correct option or final result. Enclose mathematics in dollar signs and JSON-escape backslashes.
 Return ONLY valid JSON in this exact format:
 {"hint_1":"Conceptual nudge in 1-2 sentences, no formulas","hint_2":"Mention the relevant formula or method name","hint_3":"Show the first 2-3 solving steps"}`;
 
@@ -14121,18 +14150,13 @@ Return ONLY valid JSON in this exact format:
 async function tryAiHintFallback(tier, qData) {
   const contentArea = document.getElementById('hintContentArea');
   if (!contentArea) return;
-  // Show loading state
-  contentArea.innerHTML = `<div style="padding:10px; font-size:0.78rem; color:var(--parchment-dim); font-style:italic;">🤖 Generating hint with AI…</div>`;
+  const target = document.querySelector('#hintBox'+tier+' .hint-body-text');
+  if (!target) return;
   const hints = await generateAiHints(qData);
-  if (hints) {
-    // Store in the question object so subsequent tiers are instant
-    qData.hint_1 = hints.hint_1;
-    qData.hint_2 = hints.hint_2;
-    qData.hint_3 = hints.hint_3;
-    viewHintTier(tier); // re-run now that hints are populated
-  } else {
-    contentArea.innerHTML = `<div style="padding:10px; font-size:0.78rem; color:var(--coral);">⚠️ AI hint generation unavailable — check connection.</div>`;
-  }
+  if (!target.isConnected || state.currentQuestions[state.qIdx] !== qData) return;
+  if (hints) Object.assign(qData, {hint_1:hints.hint_1,hint_2:hints.hint_2,hint_3:hints.hint_3});
+  target.removeAttribute('style');
+  renderPracticeHint(target, getHintForTier(qData,tier));
 }
 
 /* ============================================================

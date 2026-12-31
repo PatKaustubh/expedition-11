@@ -1,8 +1,10 @@
 /
   Cache-Control: no-cache
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
   X-Content-Type-Options: nosniff
 /index.html
   Cache-Control: no-cache
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
 /sw.js
   Cache-Control: no-cache
 /educator_control_panel.html

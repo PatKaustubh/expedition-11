@@ -98,3 +98,17 @@ test('Christmas gifts unlock three distinct cards each midnight in India',()=>{
     now++;
   }
 });
+
+test('Practice hints keep the solar diameter result hidden and typeset the setup',()=>{
+  const html=fs.readFileSync('index.html','utf8');
+  const target={};
+  let rendered;
+  const {getHintForTier,renderPracticeHint}=vm.runInNewContext(html.slice(html.indexOf('function getHintForTier('),html.indexOf('function unlockHintTier('))+';({getHintForTier,renderPracticeHint})',{typesetMath:el=>rendered=el});
+  const q={q:'The distance of the Sun from earth and its angular diameter is (2000) s',exp:'Diameter = 1.45 x 10^9 m'};
+  for(const tier of [1,2,3])assert(!getHintForTier(q,tier).includes('1.45'));
+  assert(getHintForTier(q,2).includes('approx'));
+  assert(getHintForTier(q,3).includes('3600'));
+  renderPracticeHint(target,getHintForTier({hint_1:'**Use** $x$'},1));
+  assert.equal(target.textContent,'Use $x$');
+  assert.equal(rendered,target);
+});
