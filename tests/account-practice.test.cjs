@@ -98,3 +98,15 @@ test('checklist retains both student edits, rejects stale plans and respects the
  assert.equal(p.tasks[1].done,100);
  assert.equal(p.tasks.filter(t=>t.done===null).length,11);
 });
+test('Event completion distinguishes six bonus stars from the full challenge and keeps names private',()=>{
+  const start=hub.indexOf('function rankLabel(');
+  const {rankLabel,finishText}=new Function(hub.slice(start,hub.indexOf('const retry=',start))+'return {rankLabel,finishText}')();
+  const s={entry:'test12345',ownName:'Sam'};
+  assert.equal(rankLabel(s.entry,s,true),'Sam (you)');
+  assert.equal(rankLabel(s.entry,{...s,ownName:'sam@example.org'},true),'You');
+  assert.doesNotMatch(rankLabel('other56789',s,true),/Sam|Snowflake|you/);
+  assert.match(finishText(true,30,30,6),/30 stars earned/);
+  assert.match(finishText(true,12,30,6),/6\/6/);
+  assert.equal(finishText(true,29,30,5),'');
+  assert.equal(finishText(false,12,24,6),'');
+});

@@ -1584,7 +1584,7 @@
     .rank-link{background:#123d43;color:white;border:1px solid #79aa9e}
     @media(max-width:500px){.winter-buttons{gap:5px}.winter-buttons button{padding:10px 9px!important;font-size:13px!important}}
     .ranks{padding:0 0 18px}.ranks div{display:flex;justify-content:space-between;padding:12px;border-bottom:1px solid #46706a}
-    .mine,.ranks strong{color:#ffdf99}.board{margin:12px 6px 0 0;background:#e1f6ee}
+    .ranks div{gap:12px;overflow-wrap:anywhere}.ranks strong{white-space:nowrap}.mine,.ranks strong{color:#ffdf99}.board{margin:12px 6px 0 0;background:#e1f6ee}
     .sync{margin-top:10px}.stars{font-size:12px;letter-spacing:1px}
     .calendar,.extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
     .calendar button,.extras button{background:#184c49;color:white;border:1px solid #468578;padding:10px 6px}
@@ -1863,7 +1863,7 @@
       prev?.stop?.();
       panels.forEach(p=>p.dialog.close());
       const local=read(key);
-      const s=session={key,linked,cursor:local.cursor??-1,dirty:!!local.dirty,version:0};
+      const s=session={key,linked,ownName:linked?String(user.displayName||'').trim().split(/\s+/)[0]:'',cursor:local.cursor??-1,dirty:!!local.dirty,version:0};
       const legacy=Number(read(prefix+id))&255;
       const carry=prev&&!prev.linked&&prev.key!==key&&(linked||user?.isAnonymous);
       const guest=carry?earned:0;
@@ -1886,7 +1886,16 @@
         watch(s);
       }catch{status(s,'Cloud sync unavailable');}
     }
-    const alias=id=>['Holly','Comet','Snowflake','Pine','Rudolph','Gingerbread'][id.charCodeAt(0)%6]+' · '+id.slice(-5);
+    function rankLabel(id,s,isNewYear){
+      if(id===s.entry)return s.ownName&&!s.ownName.includes('@')?s.ownName+' (you)':'You';
+      const names=isNewYear?['Nova','Orbit','Aurora','Spark','Comet','Zenith']:['Holly','Comet','Snowflake','Pine','Rudolph','Gingerbread'];
+      return names[id.charCodeAt(0)%names.length]+' · '+id.slice(-5);
+    }
+    function finishText(isNewYear,stars,max,roundStars){
+      if(stars===max)return 'All '+max+' stars earned! Challenge complete.';
+      if(isNewYear&&roundStars===6)return 'New Year round complete! 6/6 stars earned.';
+      return '';
+    }
     const retry=()=>{if(session?.ref){if(!session.stop)watch(session);else if(session.dirty)flush(session);}};
     window.addEventListener('online',retry);
     function switchEvent(){
@@ -1949,6 +1958,9 @@
             root.querySelector('.new-round').textContent=won===6?'Review New Year questions':won?'Continue New Year round':'Play six new questions';
           }
         }
+        const eventLabel=root.querySelector('dialog .top .label');
+        const deadline=total()===capacity()?'Challenge complete · Event ends in':'Event ends in';
+        if(eventLabel.textContent!==deadline)eventLabel.textContent=deadline;
         root.querySelectorAll('time').forEach(t=>t.textContent=remaining);
         root.querySelector('.launch').textContent=total()===capacity()?'Review all '+capacity()+' stars':earned?'Continue · '+total()+'/'+capacity()+' ★':'Start challenge →';
       });
@@ -1982,7 +1994,15 @@
         if(!update())return;
         const s=session;
         body.innerHTML='<h2>'+eventName()+' leaderboard</h2><p>Top 100 · Equal stars share a rank</p><div class="ranks" role="status"></div>';
+        dialog.scrollTop=0;
         const rows=body.querySelector('.ranks');
+        const finished=finishText(bonus,total(),capacity(),bonus?count(4):0);
+        if(finished){
+          const summary=document.createElement('p');
+          summary.className='mine';summary.textContent='★ '+finished;
+          body.querySelector('h2').after(summary);
+          button('Share scorecard',results).className='board';
+        }
         button('All rounds',menu).focus();
         if(!s.scores){
           rows.textContent='Sign in to see the '+eventName()+' rankings.';
@@ -1995,7 +2015,7 @@
           if(session!==s||!rows.isConnected)return;
           rows.textContent='';
           const heading=document.createElement('p');
-          heading.textContent=(s.entry?alias(s.entry)+' (you)':'Your stars')+' · '+total()+'/'+capacity();
+          heading.textContent='Your stars · '+total()+'/'+capacity();
           rows.append(heading);
           let last,rank;
           result.docs.forEach((doc,index)=>{
@@ -2003,10 +2023,11 @@
             if(last!==score){rank=index+1;last=score;}
             const line=document.createElement('div'),value=document.createElement('strong');
             value.textContent=score+' ★';
-            line.append('#'+rank+'   '+alias(doc.id)+(doc.id===s.entry?' (you)':''),value);
+            line.append('#'+rank+'   '+rankLabel(doc.id,s,bonus),value);
             if(doc.id===s.entry)line.className='mine';
             rows.append(line);
           });
+          if(result.size===1&&result.docs[0].id===s.entry)rows.append('You’re the first player on the board. Other players appear when they sync their first star.');
           if(!result.size)rows.append('No stars yet. Earn the first one!');
         }catch{rows.textContent='Rankings unavailable. Check your connection and try again.';button('Retry',leaderboard,rows);}
       }
@@ -2101,13 +2122,13 @@
 
       function menu(){
         if(!update())return;
-        body.innerHTML='<h2>'+(total()===capacity()?'★ '+eventName()+' champion':'Collect your stars')+'</h2><p>'+total()+' of '+capacity()+' stars · '+(unlocked()?'Advanced bonus unlocked!':'Finish all three subjects to unlock the bonus.')+'</p><div class="extras"></div><div class="resume"></div><div class="list rounds"></div><small>One star per correct answer. Retry freely. Signed-in scores use festive aliases.</small>';
+        body.innerHTML='<h2>'+(total()===capacity()?'★ '+eventName()+' champion':'Collect your stars')+'</h2><p>'+total()+' of '+capacity()+' stars · '+(unlocked()?'Advanced bonus unlocked!':'Finish all three subjects to unlock the bonus.')+'</p><div class="extras"></div><div class="resume"></div><div class="list rounds"></div><small>One star per correct answer. Retry freely. Only you see your name here. Other players see a nickname.</small>';
         const extras=body.querySelector('.extras');
         button('Daily gifts',calendar,extras);
         button('Second chance ('+missed().length+')',review,extras);
         button('Share scorecard',results,extras);
         const pos=session.cursor;
-        if(allowed(pos)){
+        if(total()<capacity()&&allowed(pos)){
           const i=Math.floor(pos/6),n=pos%6+1;
           button('Resume '+rounds[i][0]+' · Q'+n,()=>question(i,n),body.querySelector('.resume'));
         }
@@ -2148,6 +2169,16 @@
           body.querySelector('[role=status]').innerHTML='<strong>'+(ok?(newStar?'★ Star earned':'Correct · star already earned'):'Correct answer · '+answers[right])+'</strong><p>'+why+'</p>';
           actions.replaceChildren();
           if(!ok)button('Try again',()=>question(i,n,revision),actions).className='close';
+          const finished=ok&&newStar&&(i===4||total()===capacity())?finishText(bonus,total(),capacity(),bonus?count(4):0):'';
+          if(finished){
+            const note=document.createElement('p');
+            note.className='mine';note.textContent='★ '+finished;
+            actions.before(note);
+            button('Share scorecard',results,actions).focus();
+            button('Leaderboard',leaderboard,actions);
+            button('All rounds',menu,actions).className='close';
+            return;
+          }
           const next=revision?button('Second chance',review,actions):button(n<6?'Next question →':'See stars',n<6?()=>question(i,n+1):menu,actions);
           next.focus();
         },list));
