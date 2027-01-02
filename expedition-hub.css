@@ -743,3 +743,24 @@ body.newyear-season.theme-light #introModal{background:radial-gradient(ellipse a
 body.newyear-season.theme-light #introModal h1,body.newyear-season.theme-light #introModal h1 span{
  color:#382975!important;-webkit-text-fill-color:#382975!important
 }
+
+.festHost,#festLab{font:500 15px/1.5 system-ui;text-align:left;color:white;background:var(--fest);border-radius:18px;padding:12px 18px;margin:12px 0 20px;box-sizing:border-box;overflow-wrap:anywhere}
+.festHost button,#festLab button{background:var(--lightFest);color:#15203a;border:none;border-radius:24px;padding:10px 15px;font:700 14px system-ui;cursor:pointer;margin:4px 0}
+.festHost button:last-child{background:transparent;color:white;border:1px solid #ffffff80}
+body[data-festival] #jeeHub,body[data-festival] #screen-subjects{background:linear-gradient(145deg,color-mix(in srgb,var(--fest) 30%,#10182c),#10182c)!important}
+body.theme-light[data-festival] :is(#jeeHub,#screen-subjects){background:linear-gradient(145deg,color-mix(in srgb,var(--lightFest) 24%,white),white)!important}
+body[data-festival] .hub-subject{border-top:4px solid var(--fest)!important}
+body[data-festival] .festHost{position:relative;isolation:isolate;overflow:hidden;padding:24px;background:linear-gradient(110deg,var(--fest) 46%,color-mix(in srgb,var(--fest),black 36%))}
+.festHost .emblem{position:absolute;right:10%;top:50%;transform:translateY(-50%);display:grid;place-items:center;font-size:68px;width:120px;height:120px;z-index:-1}
+.emblem:before{content:'';position:absolute;inset:-90%;background:repeating-conic-gradient(from var(--turn),var(--lightFest) 0 2deg,transparent 2deg 15deg);mask-image:radial-gradient(transparent 22%,black 24%,transparent 67%);opacity:.55}
+body .festHost h2,#festLab h2{font:750 clamp(24px,3vw,36px)/1.15 system-ui;color:white!important;margin:8px 0;max-width:68%}
+body .festHost p,#festLab p{color:white!important;margin:10px 0}
+.festHost small,#festLab small{color:var(--lightFest);font-weight:700}
+#festLab{margin:auto;width:min(92vw,490px);max-height:85dvh;overflow:auto;padding:24px;border:1px solid var(--lightFest)}
+#festLab::backdrop{background:#071021be}
+#festLab .exit{float:right}
+#festLab article,#festLab label{display:block;padding:14px 0;border-top:1px solid #ffffff47;margin-top:10px}
+#festLab input{display:block;width:100%;accent-color:var(--lightFest);height:32px}
+#festLab output{display:block;font-size:20px;margin-bottom:14px}
+#festLab summary{cursor:pointer}
+@media(max-width:680px){.festHost .emblem{right:0;width:74px;font-size:40px;top:40%}body[data-festival] .festHost{padding:16px}.festHost small{display:block;max-width:74%}}

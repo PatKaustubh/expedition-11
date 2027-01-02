@@ -1741,8 +1741,14 @@
   }
 
   document.addEventListener('DOMContentLoaded',()=>{
+    function checkWinter(){
     const event = season(Date.now());
-    if (!event) return;
+    if (!event) {
+      const now = Date.now();
+      const next = Date.UTC(new Date(now+ist).getUTCFullYear(),11,25)-ist;
+      setTimeout(checkWinter, Math.min(86400000, Math.max(1000,next-now)));
+      return;
+    }
     document.body.classList.add('christmas-season');
     const panels=[],memory=new Map(),prefix='e11:christmas:'+event.year+':';
     let session,earned=0,bonus=false;
@@ -1934,6 +1940,7 @@
       const left=Math.ceil(((bonus?event.end:event.bonusStart)-now)/1000);
       if(left<=0){
         clearInterval(clock);
+        setTimeout(checkWinter,1000);
         session?.stop?.();session=null;
         window.removeEventListener('online',retry);
         document.body.classList.remove('christmas-season','newyear-season');
@@ -2220,5 +2227,7 @@
     }
     const clock=setInterval(update,1000);
     update();
+    }
+    checkWinter();
   });
 })();
