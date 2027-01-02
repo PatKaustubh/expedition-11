@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://expedition-11.pages.dev/sitemap.xml
