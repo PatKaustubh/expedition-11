@@ -53,6 +53,10 @@
       for(const [level,score] of Object.entries(chapter.mockBest||{}))mockBest[level]=Math.max(mockBest[level]??score,score);
       result.progress[id]={...old,...chapter,...(Object.keys(mockBest).length?{mockBest}:{}),maxUnlocked:Math.max(old.maxUnlocked||1,chapter.maxUnlocked||1),stars};
     }
+    result.activityRewards={...a.activityRewards};
+    for(const [key,value] of Object.entries(b.activityRewards||{})){
+      result.activityRewards[key]=Math.max(result.activityRewards[key]||0,value);
+    }
     for(const field of ['xp','bestNoHintStreak','totalNoHintSolves'])result[field]=Math.max(a[field]||0,b[field]||0);
     if(a.weeklyXpWeekStart===b.weeklyXpWeekStart)result.weeklyXp=Math.max(a.weeklyXp||0,b.weeklyXp||0);
     for(const field of ['mockHistory','reflectionHistory']){

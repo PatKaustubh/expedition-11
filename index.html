@@ -4585,6 +4585,7 @@ let state = {
   // ── Phase 1: Progressive Hint System ────────────────────────────────────
   noHintStreak: 0,         // consecutive questions solved without any hint
   bestNoHintStreak: 0,     // all-time best
+  activityRewards: {},
   totalNoHintSolves: 0,    // lifetime count
   hintAnalytics: {},       // { [topicId]: { total, withHints } }
   reflectionHistory: [],   // [ { qKey, confidence, difficulty, correct, hintsUsed, ts } ]
@@ -4628,6 +4629,7 @@ function loadSave() {
       // Phase 1 hint/reflection fields
       if(typeof parsed.noHintStreak === 'number') state.noHintStreak = parsed.noHintStreak;
       if(typeof parsed.bestNoHintStreak === 'number') state.bestNoHintStreak = parsed.bestNoHintStreak;
+      state.activityRewards = parsed.activityRewards || {};
       if(typeof parsed.totalNoHintSolves === 'number') state.totalNoHintSolves = parsed.totalNoHintSolves;
       if(parsed.hintAnalytics && typeof parsed.hintAnalytics === 'object') state.hintAnalytics = parsed.hintAnalytics;
       if(Array.isArray(parsed.reflectionHistory)) state.reflectionHistory = parsed.reflectionHistory;
@@ -4678,7 +4680,7 @@ function archiveCurrentProfile() {
     accountUid: owner && !owner.isAnonymous ? owner.uid : null,
     displayName: state.explorerName,
     standard: state.standard,
-    xp: state.xp, progress: state.progress, streak: state.streak,
+    activityRewards: state.activityRewards, xp: state.xp, progress: state.progress, streak: state.streak,
     weeklyXp: state.weeklyXp, weeklyXpWeekStart: state.weeklyXpWeekStart,
     savedAt: Date.now()
   };
@@ -4694,6 +4696,7 @@ function restoreProfileIfExists(name) {
   const saved = archive[normalizeProfileName(name)] || archive[name];
   if (!saved) return false;
   if(saved.accountUid && saved.accountUid!==window.firebase?.auth?.().currentUser?.uid)return false;
+  state.activityRewards = saved.activityRewards || {};
   state.xp = saved.xp || 0;
   state.progress = saved.progress || {};
   state.streak = saved.streak || 0;
@@ -4724,6 +4727,7 @@ function doSave() {
     mockHistory: state.mockHistory,
     noHintStreak: state.noHintStreak,
     bestNoHintStreak: state.bestNoHintStreak,
+    activityRewards: state.activityRewards,
     totalNoHintSolves: state.totalNoHintSolves,
     hintAnalytics: state.hintAnalytics,
     reflectionHistory: (state.reflectionHistory || []).slice(-200),
@@ -6115,7 +6119,7 @@ function openResolutionsPopup() { renderResolutionsInbox(); document.getElementB
 function closeResolutionsPopup() { document.getElementById('resolutionsPopup').classList.remove('show'); }
 function confirmResetProgress() {
   localStorage.removeItem('math_expedition_v9');
-  state.xp = 0; state.streak = 0; state.progress = {}; state.weeklyXp = 0; state.weeklyXpWeekStart = getWeekKey();
+  state.activityRewards = {}; state.xp = 0; state.streak = 0; state.progress = {}; state.weeklyXp = 0; state.weeklyXpWeekStart = getWeekKey();
   getActiveData().forEach(subj => subj.chapters.forEach(ch => state.progress[ch.id] = { maxUnlocked: 1 }));
   updateStats(); 
   if(window.DB_Engine) window.DB_Engine.syncPlayerScore(state.explorerName, state.xp);
@@ -13589,8 +13593,7 @@ function finishTimedQuiz() {
   if (tcqState.timerInt) clearInterval(tcqState.timerInt);
   const { correct, qCount, chapName, subjName } = tcqState;
   const acc = qCount > 0 ? Math.round((correct / qCount) * 100) : 0;
-  // Award XP
-  const xpGain = correct * 12;
+  const xpGain = claimActivityXp('timed:' + tcqState.subjId + ':' + tcqState.chapId, correct * 12);
   if (xpGain > 0) {
     state.xp += xpGain;
     addWeeklyXp(xpGain);
@@ -13603,7 +13606,8 @@ function finishTimedQuiz() {
       <div style="font-size:2rem; margin-bottom:10px;">${acc >= 80 ? '🏆' : acc >= 50 ? '📈' : '💪'}</div>
       <h3 style="margin:0 0 8px; font-family:'Fraunces',serif;">${chapName} — Quiz Complete</h3>
       <p>You got <b>${correct}/${qCount}</b> correct — <b>${acc}%</b> accuracy.</p>
-      ${xpGain > 0 ? `<p style="color:var(--brass-light); font-weight:700;">+${xpGain} XP earned!</p>` : ''}
+      ${xpGain > 0 ? `<p style="color:var(--brass-light); font-weight:700;">+${xpGain} XP earned!</p>` : '<p>No extra XP this round.</p>'}
+      <small>Only new correct answers above your chapter best earn XP.</small>
       <div style="display:flex; justify-content:center; gap:10px; margin-top:16px;">
         <button class="btn ghost" onclick="abortTimedQuiz()">Close</button>
         <button class="btn primary" onclick="abortTimedQuiz(); openTimedQuizSetup();">Try Another →</button>
@@ -14645,8 +14649,8 @@ function renderMiniGamesHome() {
                 <div style="font-size:0.8rem; color:var(--parchment-dim);">${g.desc}</div>
               </div>
               <div style="flex-shrink:0; text-align:center;">
-                <div style="font-family:'Space Mono',monospace; font-size:0.8rem; color:var(--brass-light); font-weight:700;">+${g.xp}</div>
-                <div style="font-size:0.65rem; color:var(--parchment-dim);">XP</div>
+                <div style="font-family:'Space Mono',monospace; font-size:0.8rem; color:var(--brass-light); font-weight:700;">${state.activityRewards['game:'+g.id] >= g.xp ? '✓ Completed' : '+' + (g.xp - (state.activityRewards['game:'+g.id] || 0))}</div>
+                <div style="font-size:0.65rem; color:var(--parchment-dim);">${state.activityRewards['game:'+g.id] >= g.xp ? 'Replay · 0 XP' : 'XP available'}</div>
               </div>
             </div>`).join('')}
         </div>
@@ -14747,11 +14751,9 @@ function launchProjectile(target, g) {
   const diff = Math.abs(range - target);
   const fb = document.getElementById('mgProjFeedback');
   if (diff <= 2) {
-    if (fb) fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Bull's-eye! Range = ${range.toFixed(1)} m ≈ ${target} m. Perfect! +150 XP</span>`;
-    awardMiniGameXp(150, 'Projectile Master');
+    if (fb) fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Bull's-eye! Range = ${range.toFixed(1)} m ≈ ${target} m. Perfect! ${awardMiniGameXp('projectile', 150, 'Projectile Master')}</span>`;
   } else if (diff <= 6) {
-    if (fb) fb.innerHTML = `<span style="color:var(--brass-light);">Close! Range = ${range.toFixed(1)} m, target = ${target} m. Adjust angle slightly. +50 XP</span>`;
-    awardMiniGameXp(50, null);
+    if (fb) fb.innerHTML = `<span style="color:var(--brass-light);">Close! Range = ${range.toFixed(1)} m, target = ${target} m. Adjust angle slightly. ${awardMiniGameXp('projectile', 50, null)}</span>`;
   } else {
     if (fb) fb.innerHTML = `<span style="color:var(--coral);">Missed. Range = ${range.toFixed(1)} m, target = ${target} m. Try again!</span>`;
   }
@@ -14859,11 +14861,9 @@ function checkCircuit(target) {
   const R = calcCircuitR();
   const fb = document.getElementById('cktFeedback');
   if (Math.abs(R - target) < 0.05) {
-    if (fb) fb.innerHTML = `<span style="color:#6fe4d6;">✓ Perfect! ${R.toFixed(2)} Ω = ${target} Ω. +150 XP</span>`;
-    awardMiniGameXp(150, 'Circuit Master');
+    if (fb) fb.innerHTML = `<span style="color:#6fe4d6;">✓ Perfect! ${R.toFixed(2)} Ω = ${target} Ω. ${awardMiniGameXp('circuit', 150, 'Circuit Master')}</span>`;
   } else if (Math.abs(R - target) <= 1) {
-    if (fb) fb.innerHTML = `<span style="color:var(--brass-light);">Almost! ${R.toFixed(2)} Ω ≠ ${target} Ω. Swap one resistor. +50 XP</span>`;
-    awardMiniGameXp(50, null);
+    if (fb) fb.innerHTML = `<span style="color:var(--brass-light);">Almost! ${R.toFixed(2)} Ω ≠ ${target} Ω. Swap one resistor. ${awardMiniGameXp('circuit', 50, null)}</span>`;
   } else {
     if (fb) fb.innerHTML = `<span style="color:var(--coral);">Not quite. ${R.toFixed(2)} Ω ≠ ${target} Ω. Try a different combination.</span>`;
   }
@@ -14910,11 +14910,9 @@ function checkMoleAnswer(answer) {
   const fb = document.getElementById('moleFeedback');
   if (isNaN(val)) { if (fb) fb.innerHTML = '<span style="color:var(--coral);">Enter a number.</span>'; return; }
   if (Math.abs(val - answer) < 0.15) {
-    if (fb) fb.innerHTML = `<span style="color:#6fe4d6;">✓ Correct! ${val} mol is right. +150 XP</span>`;
-    awardMiniGameXp(150, 'Mole Master');
+    if (fb) fb.innerHTML = `<span style="color:#6fe4d6;">✓ Correct! ${val} mol is right. ${awardMiniGameXp('mole', 150, 'Mole Master')}</span>`;
   } else if (Math.abs(val - answer) <= 0.5) {
-    if (fb) fb.innerHTML = `<span style="color:var(--brass-light);">Close, but not quite. Check your ratio and try again. +50 XP</span>`;
-    awardMiniGameXp(50, null);
+    if (fb) fb.innerHTML = `<span style="color:var(--brass-light);">Close, but not quite. Check your ratio and try again. ${awardMiniGameXp('mole', 50, null)}</span>`;
   } else {
     if (fb) fb.innerHTML = `<span style="color:var(--coral);">Incorrect. Review the mole ratio method and try again.</span>`;
   }
@@ -14974,11 +14972,9 @@ function checkWaveLab(target) {
   const diff = Math.abs(beta - target);
   const fb = document.getElementById('mgWaveFeedback');
   if (diff <= 0.15) {
-    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Matched! β = ${beta.toFixed(2)} mm. +150 XP</span>`;
-    awardMiniGameXp(150, 'Interference Ace');
+    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Matched! β = ${beta.toFixed(2)} mm. ${awardMiniGameXp('wavelab', 150, 'Interference Ace')}</span>`;
   } else if (diff <= 0.5) {
-    fb.innerHTML = `<span style="color:var(--brass-light);">Close! β = ${beta.toFixed(2)} mm vs target ${target} mm. +50 XP</span>`;
-    awardMiniGameXp(50, null);
+    fb.innerHTML = `<span style="color:var(--brass-light);">Close! β = ${beta.toFixed(2)} mm vs target ${target} mm. ${awardMiniGameXp('wavelab', 50, null)}</span>`;
   } else {
     fb.innerHTML = `<span style="color:var(--coral);">Not yet. β = ${beta.toFixed(2)} mm vs target ${target} mm. Try again.</span>`;
   }
@@ -15039,11 +15035,9 @@ function checkPendulum(target) {
   const diff = Math.abs(T - target);
   const fb = document.getElementById('mgPendFeedback');
   if (diff <= 0.05) {
-    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Perfect! T = ${T.toFixed(2)} s. +150 XP</span>`;
-    awardMiniGameXp(150, 'Pendulum Pro');
+    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Perfect! T = ${T.toFixed(2)} s. ${awardMiniGameXp('pendulum', 150, 'Pendulum Pro')}</span>`;
   } else if (diff <= 0.15) {
-    fb.innerHTML = `<span style="color:var(--brass-light);">Close! T = ${T.toFixed(2)} s vs target ${target} s. +50 XP</span>`;
-    awardMiniGameXp(50, null);
+    fb.innerHTML = `<span style="color:var(--brass-light);">Close! T = ${T.toFixed(2)} s vs target ${target} s. ${awardMiniGameXp('pendulum', 50, null)}</span>`;
   } else {
     fb.innerHTML = `<span style="color:var(--coral);">Not yet. T = ${T.toFixed(2)} s vs target ${target} s.</span>`;
   }
@@ -15099,11 +15093,9 @@ function checkTitration(veq) {
   const diff = Math.abs(V - veq);
   const fb = document.getElementById('mgTitrFeedback');
   if (diff <= 1) {
-    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Equivalence point! ${V} mL ≈ ${veq} mL. +150 XP</span>`;
-    awardMiniGameXp(150, 'Titration Ace');
+    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Equivalence point! ${V} mL ≈ ${veq} mL. ${awardMiniGameXp('titration', 150, 'Titration Ace')}</span>`;
   } else if (diff <= 3) {
-    fb.innerHTML = `<span style="color:var(--brass-light);">Close! ${V} mL vs ${veq} mL. +50 XP</span>`;
-    awardMiniGameXp(50, null);
+    fb.innerHTML = `<span style="color:var(--brass-light);">Close! ${V} mL vs ${veq} mL. ${awardMiniGameXp('titration', 50, null)}</span>`;
   } else {
     fb.innerHTML = `<span style="color:var(--coral);">Not yet. ${V} mL vs ${veq} mL. Watch for the steep pH jump.</span>`;
   }
@@ -15162,11 +15154,9 @@ function checkHalfLife(halfLife, targetPct) {
   const diff = Math.abs(pct - targetPct);
   const fb = document.getElementById('mgDecayFeedback');
   if (diff <= 2) {
-    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Correct! ${pct.toFixed(1)}% remains. +150 XP</span>`;
-    awardMiniGameXp(150, 'Decay Detective');
+    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Correct! ${pct.toFixed(1)}% remains. ${awardMiniGameXp('halflife', 150, 'Decay Detective')}</span>`;
   } else if (diff <= 6) {
-    fb.innerHTML = `<span style="color:var(--brass-light);">Close! ${pct.toFixed(1)}% vs target ${targetPct}%. +50 XP</span>`;
-    awardMiniGameXp(50, null);
+    fb.innerHTML = `<span style="color:var(--brass-light);">Close! ${pct.toFixed(1)}% vs target ${targetPct}%. ${awardMiniGameXp('halflife', 50, null)}</span>`;
   } else {
     fb.innerHTML = `<span style="color:var(--coral);">Not yet. ${pct.toFixed(1)}% vs target ${targetPct}%.</span>`;
   }
@@ -15219,11 +15209,9 @@ function checkElectrochem(target) {
   const emf = Math.abs(e1 - e2);
   const diff = Math.abs(emf - target);
   if (diff <= 0.05) {
-    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Correct! E°cell = ${emf.toFixed(2)} V. +150 XP</span>`;
-    awardMiniGameXp(150, 'Voltaic Virtuoso');
+    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Correct! E°cell = ${emf.toFixed(2)} V. ${awardMiniGameXp('electrochem', 150, 'Voltaic Virtuoso')}</span>`;
   } else if (diff <= 0.3) {
-    fb.innerHTML = `<span style="color:var(--brass-light);">Close! ${emf.toFixed(2)} V vs target ${target} V. +50 XP</span>`;
-    awardMiniGameXp(50, null);
+    fb.innerHTML = `<span style="color:var(--brass-light);">Close! ${emf.toFixed(2)} V vs target ${target} V. ${awardMiniGameXp('electrochem', 50, null)}</span>`;
   } else {
     fb.innerHTML = `<span style="color:var(--coral);">Not quite. ${emf.toFixed(2)} V vs target ${target} V.</span>`;
   }
@@ -15298,11 +15286,9 @@ function checkVector(v2, a2, target) {
   const diff = Math.abs(r.mag - target);
   const fb = document.getElementById('mgVecFeedback');
   if (diff <= 0.15) {
-    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Perfect! |A+B| = ${r.mag.toFixed(2)}. +150 XP</span>`;
-    awardMiniGameXp(150, 'Vector Voyager');
+    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Perfect! |A+B| = ${r.mag.toFixed(2)}. ${awardMiniGameXp('vector', 150, 'Vector Voyager')}</span>`;
   } else if (diff <= 0.6) {
-    fb.innerHTML = `<span style="color:var(--brass-light);">Close! ${r.mag.toFixed(2)} vs target ${target}. +50 XP</span>`;
-    awardMiniGameXp(50, null);
+    fb.innerHTML = `<span style="color:var(--brass-light);">Close! ${r.mag.toFixed(2)} vs target ${target}. ${awardMiniGameXp('vector', 50, null)}</span>`;
   } else {
     fb.innerHTML = `<span style="color:var(--coral);">Not yet. ${r.mag.toFixed(2)} vs target ${target}.</span>`;
   }
@@ -15344,11 +15330,9 @@ function checkProbability(answer) {
   if (isNaN(val)) { fb.innerHTML = '<span style="color:var(--coral);">Enter a number.</span>'; return; }
   const diff = Math.abs(val - answer);
   if (diff <= 0.02) {
-    fb.innerHTML = `<span style="color:#6fe4d6;">✓ Correct! P = ${answer.toFixed(2)}. +150 XP</span>`;
-    awardMiniGameXp(150, 'Probability Pro');
+    fb.innerHTML = `<span style="color:#6fe4d6;">✓ Correct! P = ${answer.toFixed(2)}. ${awardMiniGameXp('probability', 150, 'Probability Pro')}</span>`;
   } else if (diff <= 0.1) {
-    fb.innerHTML = `<span style="color:var(--brass-light);">Close, but not quite. Double-check your fraction. +50 XP</span>`;
-    awardMiniGameXp(50, null);
+    fb.innerHTML = `<span style="color:var(--brass-light);">Close, but not quite. Double-check your fraction. ${awardMiniGameXp('probability', 50, null)}</span>`;
   } else {
     fb.innerHTML = `<span style="color:var(--coral);">Incorrect. Recheck favorable vs. total outcomes and try again.</span>`;
   }
@@ -15411,11 +15395,9 @@ function checkDerivative() {
   const slope = fPrimeCubic(xVal, k);
   const fb = document.getElementById('mgDerivFeedback');
   if (Math.abs(slope) <= 0.1 && xVal > 0) {
-    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Found it! x ≈ ${xVal.toFixed(2)}, f′(x) ≈ 0. +150 XP</span>`;
-    awardMiniGameXp(150, 'Derivative Detective');
+    fb.innerHTML = `<span style="color:#6fe4d6;">🎯 Found it! x ≈ ${xVal.toFixed(2)}, f′(x) ≈ 0. ${awardMiniGameXp('derivative', 150, 'Derivative Detective')}</span>`;
   } else if (Math.abs(slope) <= 0.6 && xVal > 0) {
-    fb.innerHTML = `<span style="color:var(--brass-light);">Close! f′(x) = ${slope.toFixed(2)}. Nudge closer to flat. +50 XP</span>`;
-    awardMiniGameXp(50, null);
+    fb.innerHTML = `<span style="color:var(--brass-light);">Close! f′(x) = ${slope.toFixed(2)}. Nudge closer to flat. ${awardMiniGameXp('derivative', 50, null)}</span>`;
   } else {
     fb.innerHTML = `<span style="color:var(--coral);">Not flat yet. f′(x) = ${slope.toFixed(2)}. Try a different x.</span>`;
   }
@@ -15450,20 +15432,32 @@ function checkMatrix() {
   const fb = document.getElementById('mtxFeedback');
   if (isNaN(val)) { fb.innerHTML = '<span style="color:var(--coral);">Enter a number.</span>'; return; }
   if (val === window._mtxDet) {
-    fb.innerHTML = `<span style="color:#6fe4d6;">✓ Correct! det = ${window._mtxDet}. +150 XP</span>`;
-    awardMiniGameXp(150, 'Matrix Master');
+    fb.innerHTML = `<span style="color:#6fe4d6;">✓ Correct! det = ${window._mtxDet}. ${awardMiniGameXp('matrix', 150, 'Matrix Master')}</span>`;
   } else {
     fb.innerHTML = `<span style="color:var(--coral);">Incorrect. Recompute ad − bc and try again.</span>`;
   }
 }
 
-function awardMiniGameXp(xp, badgeLabel) {
-  if (!xp) return;
-  state.xp += xp; addWeeklyXp(xp);
+// Persist the highest paid amount, so retries only earn the difference.
+function claimActivityXp(key, target) {
+  const best = state.activityRewards[key] || 0;
+  if (!(target > best)) return 0;
+  state.activityRewards[key] = target;
+  return target - best;
+}
+
+function awardMiniGameXp(id, target, badgeLabel) {
+  if (_mgCurrentGame !== id) return '';
+  const xp = claimActivityXp('game:' + id, target);
+  if (!xp) return 'Already earned · 0 extra XP';
+  state.xp += xp;
+  addWeeklyXp(xp);
+  doSave();
+  updateStats();
   floatXpGain(xp);
   if (window.DB_Engine) window.DB_Engine.syncPlayerScore(state.explorerName, state.xp);
-  updateStats(); doSave();
   if (badgeLabel) showToast(`🏅 ${badgeLabel} badge unlocked! +${xp} XP`);
+  return `+${xp} XP`;
 }
 
 /* ============================================================
